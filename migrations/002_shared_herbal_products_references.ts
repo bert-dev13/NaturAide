@@ -101,7 +101,7 @@ export const migration: Migration = {
     // 4. product_references
     await conn.query(`
       CREATE TABLE IF NOT EXISTS product_references (
-        id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        id INT(11) NOT NULL AUTO_INCREMENT,
         productId VARCHAR(191) NOT NULL,
         referenceId VARCHAR(191) NOT NULL,
         evidenceClassification ENUM('EXACT_PRODUCT_STUDY','FORMULATION_STUDY','INGREDIENT_EVIDENCE','PLANT_EVIDENCE','SAFETY_EVIDENCE') NOT NULL,

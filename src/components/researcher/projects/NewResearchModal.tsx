@@ -12,117 +12,49 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
+import { getAllBotanicalPlants } from "@/lib/botanical-registry";
 
 export interface CatalogPlant {
   id: string;
   slug?: string;
   commonName: string;
   scientificName: string;
+  family?: string;
+  localNames?: string;
+  botanicalSynonyms?: string;
   category?: string;
   is_pitahc?: number;
+  isPitahc?: boolean;
+  verificationStatus?: string;
+  referencesCount?: number;
   imageUrl?: string | null;
+  imageAuthor?: string | null;
+  imageLicense?: string | null;
+  imageSourceUrl?: string | null;
+  imageVerified?: boolean;
   plant_parts_used?: string | null;
 }
 
-// Authoritative DOH / PITAHC recognized medicinal plants + curated catalog specimens
-const DEFAULT_PLANTS_CATALOG: CatalogPlant[] = [
-  {
-    id: "sambong",
-    slug: "sambong",
-    commonName: "Sambong",
-    scientificName: "Blumea balsamifera",
-    category: "Renal & Diuretic",
-    is_pitahc: 1,
-  },
-  {
-    id: "lagundi",
-    slug: "lagundi",
-    commonName: "Lagundi",
-    scientificName: "Vitex negundo",
-    category: "Respiratory & Anti-tussive",
-    is_pitahc: 1,
-  },
-  {
-    id: "ampalaya",
-    slug: "ampalaya",
-    commonName: "Ampalaya",
-    scientificName: "Momordica charantia",
-    category: "Metabolic & Glycemic Support",
-    is_pitahc: 1,
-  },
-  {
-    id: "bawang",
-    slug: "bawang",
-    commonName: "Bawang",
-    scientificName: "Allium sativum",
-    category: "Cardiovascular & Lipid Control",
-    is_pitahc: 1,
-  },
-  {
-    id: "bayabas",
-    slug: "bayabas",
-    commonName: "Bayabas",
-    scientificName: "Psidium guajava",
-    category: "Antimicrobial & Astringent",
-    is_pitahc: 1,
-  },
-  {
-    id: "akapulko",
-    slug: "akapulko",
-    commonName: "Akapulko",
-    scientificName: "Senna alata",
-    category: "Dermatological & Antifungal",
-    is_pitahc: 1,
-  },
-  {
-    id: "niyog-niyogan",
-    slug: "niyog-niyogan",
-    commonName: "Niyog-niyogan",
-    scientificName: "Quisqualis indica",
-    category: "Anthelmintic & Gastrointestinal",
-    is_pitahc: 1,
-  },
-  {
-    id: "tsaang-gubat",
-    slug: "tsaang-gubat",
-    commonName: "Tsaang Gubat",
-    scientificName: "Carmona retusa",
-    category: "Gastrointestinal & Antispasmodic",
-    is_pitahc: 1,
-  },
-  {
-    id: "ulasimang-bato",
-    slug: "ulasimang-bato",
-    commonName: "Ulasimang Bato / Pansit-pansitan",
-    scientificName: "Peperomia pellucida",
-    category: "Renal & Uric Acid Control",
-    is_pitahc: 1,
-  },
-  {
-    id: "yerba-buena",
-    slug: "yerba-buena",
-    commonName: "Yerba Buena",
-    scientificName: "Mentha cordifolia",
-    category: "Analgesic & Neuromuscular",
-    is_pitahc: 1,
-  },
-  {
-    id: "turmeric",
-    slug: "turmeric",
-    commonName: "Turmeric",
-    scientificName: "Curcuma longa",
-    category: "Joints & Antioxidant Support",
-    is_pitahc: 0,
-  },
-  {
-    id: "ginger",
-    slug: "ginger",
-    commonName: "Ginger",
-    scientificName: "Zingiber officinale",
-    category: "Digestive & Anti-nausea",
-    is_pitahc: 0,
-  },
-];
+// Single-source fallback derived from Verified Botanical Registry (no duplicate hardcoded list)
+const DEFAULT_PLANTS_CATALOG: CatalogPlant[] = getAllBotanicalPlants().map((p) => ({
+  id: p.id,
+  slug: p.slug,
+  commonName: p.commonName,
+  scientificName: p.scientificName,
+  family: p.family,
+  localNames: p.localNames,
+  botanicalSynonyms: p.botanicalSynonyms,
+  category: p.category,
+  is_pitahc: p.isPitahc ? 1 : 0,
+  isPitahc: p.isPitahc,
+  verificationStatus: p.verificationStatus,
+  referencesCount: p.references.length,
+  imageUrl: p.imageUrl,
+  imageAuthor: p.imageAuthor,
+  imageLicense: p.imageLicense,
+  imageSourceUrl: p.imageSourceUrl,
+  imageVerified: p.imageVerified,
+}));
 
 interface NewResearchModalProps {
   isOpen: boolean;
@@ -202,15 +134,18 @@ export default function NewResearchModal({
     return DEFAULT_PLANTS_CATALOG;
   }, [externalCatalog, internalCatalog]);
 
-  // Filtered plant list based on search query
+  // Filtered plant list based on search query (common, scientific, local names, synonyms, family, category)
   const filteredPlants = useMemo(() => {
     const q = plantSearchQuery.trim().toLowerCase();
     if (!q) return activeCatalog;
     return activeCatalog.filter((plant) => {
       const matchCommon = plant.commonName?.toLowerCase().includes(q);
       const matchSci = plant.scientificName?.toLowerCase().includes(q);
+      const matchLocal = plant.localNames?.toLowerCase().includes(q);
+      const matchSyn = plant.botanicalSynonyms?.toLowerCase().includes(q);
+      const matchFamily = plant.family?.toLowerCase().includes(q);
       const matchCategory = plant.category?.toLowerCase().includes(q);
-      return matchCommon || matchSci || matchCategory;
+      return matchCommon || matchSci || matchLocal || matchSyn || matchFamily || matchCategory;
     });
   }, [activeCatalog, plantSearchQuery]);
 
@@ -452,23 +387,37 @@ export default function NewResearchModal({
                   <div className="space-y-2" ref={dropdownRef}>
                     {/* Collapsed Selected State vs Search Trigger */}
                     {selectedPlant && !isPlantDropdownOpen ? (
-                      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors">
-                        <div className="flex flex-wrap sm:flex-nowrap items-baseline sm:items-center gap-x-2.5 gap-y-1 min-w-0 pr-2">
-                          <span className="text-sm font-semibold text-slate-900">
-                            {selectedPlant.commonName}
-                          </span>
-                          <span className="text-xs italic text-slate-500 font-normal">
-                            {selectedPlant.scientificName}
-                          </span>
-                          {Boolean(selectedPlant.is_pitahc) ? (
-                            <span className="text-[10px] font-medium tracking-wide text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded px-1.5 py-0.5 shrink-0">
-                              PITAHC recognized
+                      <div className="flex items-center justify-between px-3 py-2 bg-slate-50/80 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors">
+                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-emerald-50 flex items-center justify-center">
+                            {selectedPlant.imageUrl && !selectedPlant.imageUrl.endsWith("/placeholder.svg") ? (
+                              <img
+                                src={selectedPlant.imageUrl}
+                                alt={`${selectedPlant.commonName} (${selectedPlant.scientificName})`}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <FlaskConical className="w-4 h-4 text-emerald-700" />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap sm:flex-nowrap items-baseline sm:items-center gap-x-2 gap-y-0.5 min-w-0">
+                            <span className="text-sm font-semibold text-slate-900 truncate">
+                              {selectedPlant.commonName}
                             </span>
-                          ) : (
-                            <span className="text-[10px] font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 shrink-0">
-                              {selectedPlant.category || "Botanical Specimen"}
+                            <span className="text-xs italic text-slate-500 font-normal truncate">
+                              {selectedPlant.scientificName}
                             </span>
-                          )}
+                            {Boolean(selectedPlant.is_pitahc || selectedPlant.isPitahc) ? (
+                              <span className="text-[10px] font-medium tracking-wide text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded px-1.5 py-0.5 shrink-0">
+                                PITAHC recognized
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium text-teal-800 bg-teal-50 border border-teal-200/80 rounded px-1.5 py-0.5 shrink-0">
+                                Verified Catalog
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0 ml-auto">
@@ -539,7 +488,7 @@ export default function NewResearchModal({
                                   type="text"
                                   value={plantSearchQuery}
                                   onChange={(e) => setPlantSearchQuery(e.target.value)}
-                                  placeholder="Search by common or scientific name..."
+                                  placeholder="Search by common, scientific, local name, or synonym..."
                                   className="w-full h-9 pl-9 pr-3 text-xs sm:text-sm bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                                 />
                                 {plantSearchQuery && (
@@ -579,28 +528,44 @@ export default function NewResearchModal({
                                     <div
                                       key={plant.id}
                                       onClick={() => handleSelectPlant(plant)}
-                                      className={`px-3.5 py-2.5 flex items-center justify-between hover:bg-emerald-50/60 cursor-pointer transition-colors ${
-                                        isSelected ? "bg-emerald-50/40" : ""
+                                      className={`px-3 py-2 flex items-center justify-between gap-2.5 hover:bg-emerald-50/60 cursor-pointer transition-colors ${
+                                        isSelected ? "bg-emerald-50/50" : ""
                                       }`}
                                     >
-                                      <div className="min-w-0 pr-3">
-                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                          <span className="text-sm font-medium text-slate-900">
-                                            {plant.commonName}
-                                          </span>
-                                          <span className="text-xs italic text-slate-500">
-                                            {plant.scientificName}
-                                          </span>
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200/90 bg-emerald-50 flex items-center justify-center">
+                                          {plant.imageUrl && !plant.imageUrl.endsWith("/placeholder.svg") ? (
+                                            <img
+                                              src={plant.imageUrl}
+                                              alt={`${plant.commonName} (${plant.scientificName})`}
+                                              loading="lazy"
+                                              className="h-full w-full object-cover"
+                                            />
+                                          ) : (
+                                            <span className="text-xs font-bold text-emerald-800">
+                                              {plant.commonName.charAt(0)}
+                                            </span>
+                                          )}
                                         </div>
-                                        {plant.category && (
-                                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                                            {plant.category}
+                                        <div className="min-w-0 pr-2">
+                                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span className="text-sm font-medium text-slate-900 truncate">
+                                              {plant.commonName}
+                                            </span>
+                                            <span className="text-xs italic text-slate-500 truncate">
+                                              {plant.scientificName}
+                                            </span>
                                           </div>
-                                        )}
+                                          {plant.category && (
+                                            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                                              {plant.category}
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
 
                                       <div className="flex items-center gap-2 shrink-0">
-                                        {Boolean(plant.is_pitahc) && (
+                                        {Boolean(plant.is_pitahc || plant.isPitahc) && (
                                           <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/70 rounded px-1.5 py-0.5 tracking-wide">
                                             PITAHC
                                           </span>

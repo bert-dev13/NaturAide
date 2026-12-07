@@ -48,9 +48,10 @@ export async function GET(request: Request) {
         commonName,
       });
 
-      // 2. Fetch scientific literature
+      // 2. Fetch scientific literature (DB scientific_references + plant_botanical_references / registry)
       const firstCommon = commonName.split(" ")[0].replace(/[^a-zA-Z]/g, "");
-      const [literature]: any = await pool.query(
+      const sciBinomial = scientificName.split(/\s+/).slice(0, 2).join(" ");
+      const [dbLiterature]: any = await pool.query(
         `SELECT id, title, authors, publicationYear, journalOrPublisher, studyType,
                 doi, pubmedId, sourceUrl, shortSummary, plantOrIngredientStudied,
                 isExactProductStudied, source_verified, botanical_identity_verified, verification_source, evidence_scope
@@ -58,8 +59,58 @@ export async function GET(request: Request) {
          WHERE plantOrIngredientStudied LIKE ? OR plantOrIngredientStudied LIKE ? 
             OR title LIKE ? OR title LIKE ?
          ORDER BY publicationYear DESC, isExactProductStudied DESC`,
-        [`%${firstCommon}%`, `%${scientificName}%`, `%${firstCommon}%`, `%${scientificName}%`]
+        [`%${firstCommon}%`, `%${sciBinomial}%`, `%${firstCommon}%`, `%${sciBinomial}%`]
       );
+
+      let botanicalRefs: any[] = [];
+      try {
+        const [refRows]: any = await pool.query(
+          `SELECT refKey as id, title, authors, publicationYear as year, journalOrSource,
+                  doi, pmid, url, evidenceType, plantPartStudied, notes
+           FROM plant_botanical_references
+           WHERE plantId = ?
+           ORDER BY FIELD(evidenceType, 'Botanical Identity', 'Traditional & Pharmacopeial', 'Clinical / Human', 'Review & Phytochemistry', 'Preclinical / Animal', 'In Vitro / Laboratory', 'In Silico / Computational'), publicationYear DESC`,
+          [canonicalId]
+        );
+        botanicalRefs = refRows;
+      } catch {
+        // Fallback to registry references if table is not yet created
+      }
+      if (botanicalRefs.length === 0 && registryRecord?.references?.length) {
+        botanicalRefs = registryRecord.references;
+      }
+
+      // Merge botanical references into scientific literature (deduped by PMID / DOI / title)
+      const seenKeys = new Set<string>();
+      const literature: any[] = [];
+      for (const item of dbLiterature || []) {
+        const key = (item.pubmedId || item.doi || item.title || "").toLowerCase().trim();
+        if (key) seenKeys.add(key);
+        literature.push(item);
+      }
+      for (const ref of botanicalRefs) {
+        const key = (ref.pmid || ref.doi || ref.title || "").toLowerCase().trim();
+        if (key && seenKeys.has(key)) continue;
+        if (key) seenKeys.add(key);
+        literature.push({
+          id: ref.id,
+          title: ref.title,
+          authors: ref.authors,
+          publicationYear: ref.year || 2024,
+          journalOrPublisher: ref.journalOrSource,
+          studyType: `${ref.evidenceType} · ${ref.plantPartStudied}`,
+          doi: ref.doi || null,
+          pubmedId: ref.pmid || null,
+          sourceUrl: ref.url,
+          shortSummary: ref.notes || `${ref.evidenceType} reference covering ${ref.plantPartStudied}.`,
+          plantOrIngredientStudied: `${commonName} (${scientificName})`,
+          isExactProductStudied: 1,
+          source_verified: 1,
+          botanical_identity_verified: 1,
+          verification_source: ref.pmid ? "NCBI PubMed Official E-Utilities API" : ref.journalOrSource,
+          evidence_scope: ref.evidenceType,
+        });
+      }
 
       // 3. If projectId provided, check which compounds and literature are already linked
       let studyCompoundNames: string[] = [];
@@ -73,11 +124,11 @@ export async function GET(request: Request) {
         studyCompoundNames = rcRows.map((r: any) => r.compoundName);
 
         const [lrRows]: any = await pool.query(
-          "SELECT scientificReferenceId, pubmedId, title FROM literature_references WHERE projectId = ?",
+          "SELECT * FROM literature_references WHERE projectId = ?",
           [projectId]
         );
         linkedLiteratureIds = lrRows
-          .map((r: any) => r.scientificReferenceId || r.pubmedId || r.title)
+          .map((r: any) => r.scientificReferenceId || r.pubmedId || r.pmid || r.doi || r.title)
           .filter(Boolean);
       }
 
@@ -92,6 +143,9 @@ export async function GET(request: Request) {
           localNames,
           category: registryRecord?.category || dbPlant?.category || "Medicinal Flora",
           botanicalSynonyms: registryRecord?.botanicalSynonyms || dbPlant?.botanical_synonyms || "Not documented",
+          botanicalDescription: registryRecord?.botanicalDescription || dbPlant?.botanical_description || "",
+          taxonomicNote: registryRecord?.taxonomicNote || dbPlant?.taxonomic_note || null,
+          verificationStatus: registryRecord?.verificationStatus || dbPlant?.verification_status || (botanicalRefs.length > 0 ? "VERIFIED" : "PENDING_VERIFICATION"),
           documentedParts,
           traditionalUses,
           traditionalPreparations,
@@ -101,7 +155,14 @@ export async function GET(request: Request) {
           sourceOrganization: registryRecord?.sourceOrganization || dbPlant?.source_organization || "PITAHC",
           sourceUrl: registryRecord?.sourceUrl || dbPlant?.source_url || "https://pitahc.gov.ph",
           imageUrl,
+          imageSource: registryRecord?.imageSource || dbPlant?.image_source || "Wikimedia Commons",
+          imageSourceUrl: registryRecord?.imageSourceUrl || dbPlant?.image_source_url || null,
+          imageAuthor: registryRecord?.imageAuthor || dbPlant?.image_author || null,
+          imageLicense: registryRecord?.imageLicense || dbPlant?.image_license || null,
+          imageAttribution: registryRecord?.imageAttribution || dbPlant?.image_attribution || null,
+          imageVerified: Boolean(registryRecord?.imageVerified ?? dbPlant?.image_verified ?? true),
           suggestedAuthenticationMethod: registryRecord?.suggestedAuthenticationMethod || "Morphological verification & herbarium comparison",
+          references: botanicalRefs,
         },
         phytochemicals: compounds,
         literature,

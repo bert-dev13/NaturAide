@@ -17,7 +17,7 @@ import {
   Leaf,
   ChevronRight,
 } from "lucide-react";
-import { STANDARD_PLANT_PARTS } from "@/lib/botanical-registry";
+import { STANDARD_PLANT_PARTS, type BotanicalReference } from "@/lib/botanical-registry";
 import { PHYTOCHEMICAL_LIBRARY_PAGE_SIZE } from "@/lib/phytochemical-catalog-expanded";
 
 function hasDockableChemicalStructure(compound: {
@@ -46,6 +46,16 @@ export interface PlantRecord {
   suggestedAuthenticationMethod?: string;
   sourceOrg?: string;
   sourceUrl?: string;
+  imageSource?: string;
+  imageSourceUrl?: string | null;
+  imageAuthor?: string | null;
+  imageLicense?: string | null;
+  imageAttribution?: string | null;
+  imageVerified?: boolean;
+  botanicalDescription?: string;
+  taxonomicNote?: string | null;
+  verificationStatus?: string;
+  references?: BotanicalReference[];
 }
 
 export interface PhytochemicalItem {
@@ -60,9 +70,17 @@ export interface PhytochemicalItem {
   compoundClass: string;
   pubchemId?: string | number | null;
   smiles?: string | null;
+  isomericSmiles?: string | null;
+  inchiKey?: string | null;
   plantPartReported?: string | null;
   referencesData?: any;
   verificationStatus?: string;
+  evidenceClassification?:
+    | "EXPERIMENTALLY_IDENTIFIED"
+    | "LITERATURE_REPORTED"
+    | "DATABASE_ASSOCIATED"
+    | "PREDICTED"
+    | string;
 }
 
 export interface LiteratureItem {
@@ -113,7 +131,7 @@ interface BotanicalStep1SectionProps {
 const easeOut = [0.22, 1, 0.36, 1] as const;
 const LIT_PAGE_SIZE = 6;
 
-type ProfileTab = "uses" | "preparation" | "parts" | "source";
+type ProfileTab = "uses" | "preparation" | "parts" | "references" | "source";
 
 function truncate(text: string, max = 160) {
   if (!text || text.length <= max) return text;
@@ -286,6 +304,10 @@ export default function BotanicalStep1Section({
     { id: "uses", label: "Traditional Uses" },
     { id: "preparation", label: "Preparation" },
     { id: "parts", label: "Documented Parts" },
+    {
+      id: "references",
+      label: `References${verifiedPlant?.references?.length ? ` (${verifiedPlant.references.length})` : ""}`,
+    },
     { id: "source", label: "Source" },
   ];
 
@@ -305,9 +327,11 @@ export default function BotanicalStep1Section({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: easeOut }}
-        className="relative overflow-hidden rounded-2xl border border-[#d7e4dc]/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-5"
+        className={`relative overflow-visible rounded-2xl border border-[#d7e4dc]/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-5 ${
+          plantDropdownOpen ? "z-30" : "z-10"
+        }`}
       >
-        <div className="absolute inset-y-0 left-0 w-1 bg-emerald-600" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-1 rounded-l-2xl bg-emerald-600" />
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[#d7e4dc] bg-[#edf5f0] shadow-sm sm:h-24 sm:w-24">
@@ -381,7 +405,7 @@ export default function BotanicalStep1Section({
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="absolute right-0 z-40 mt-1.5 w-80 overflow-hidden rounded-xl border border-[#d7e4dc] bg-white shadow-xl sm:w-96"
+                  className="absolute left-0 sm:left-auto sm:right-0 z-50 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-xl border border-[#d7e4dc] bg-white shadow-2xl sm:w-96"
                 >
                   <div className="flex items-center gap-2 border-b border-[#e8f0eb] bg-[#f7faf8] p-2.5">
                     <Search className="h-3.5 w-3.5 shrink-0 text-[#8aa094]" />
@@ -409,18 +433,32 @@ export default function BotanicalStep1Section({
                                 : "text-[#0f2c20] hover:bg-[#f4f8f5]"
                             }`}
                           >
-                            <div className="min-w-0 pr-2">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate font-semibold">{plant.commonName}</span>
-                                {plant.isPitahc && (
-                                  <span className="rounded bg-emerald-100 px-1 text-[9px] font-bold text-emerald-800">
-                                    PITAHC
-                                  </span>
+                            <div className="flex min-w-0 items-center gap-2.5 pr-2">
+                              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#d7e4dc] bg-[#edf5f0] flex items-center justify-center">
+                                {plant.imageUrl && !plant.imageUrl.endsWith("/placeholder.svg") ? (
+                                  <img
+                                    src={plant.imageUrl}
+                                    alt={plant.commonName}
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Sprout className="h-4 w-4 text-emerald-700" />
                                 )}
                               </div>
-                              <p className="truncate text-[11px] italic text-[#8aa094]">
-                                {plant.scientificName}
-                              </p>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate font-semibold">{plant.commonName}</span>
+                                  {plant.isPitahc && (
+                                    <span className="rounded bg-emerald-100 px-1 text-[9px] font-bold text-emerald-800">
+                                      PITAHC
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="truncate text-[11px] italic text-[#8aa094]">
+                                  {plant.scientificName}
+                                </p>
+                              </div>
                             </div>
                             {isCurrent && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
                           </button>
@@ -496,6 +534,59 @@ export default function BotanicalStep1Section({
                 </div>
               ) : (
                 <p className="text-xs text-[#8aa094]">No documented parts on record.</p>
+              )
+            ) : profileTab === "references" ? (
+              verifiedPlant?.references?.length ? (
+                <div className="space-y-2">
+                  {verifiedPlant.references.map((ref) => (
+                    <div
+                      key={ref.id}
+                      className="rounded-lg border border-[#e3ede7] bg-white p-2.5 text-[11px]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-semibold text-[#0f2c20] leading-snug">{ref.title}</p>
+                        <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          {ref.evidenceType}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[10.5px] text-[#52645d]">
+                        {ref.authors}
+                        {ref.year ? ` (${ref.year})` : ""} · <span className="font-medium">{ref.journalOrSource}</span>
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px]">
+                        <span className="rounded bg-[#f2f7f4] px-1.5 py-0.5 font-medium text-[#3b5449]">
+                          Part: {ref.plantPartStudied}
+                        </span>
+                        {ref.pmid && (
+                          <span className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-mono text-teal-800">
+                            PMID: {ref.pmid}
+                          </span>
+                        )}
+                        {ref.doi && (
+                          <a
+                            href={`https://doi.org/${ref.doi}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-emerald-800 hover:underline"
+                          >
+                            DOI: {ref.doi}
+                          </a>
+                        )}
+                        <a
+                          href={ref.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                        >
+                          Open reference
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#8aa094]">No traceable botanical references linked yet.</p>
               )
             ) : (
               <p className="text-xs leading-relaxed text-[#52645d]">
@@ -725,11 +816,19 @@ export default function BotanicalStep1Section({
                   ? comp.molecularWeight.toFixed(1)
                   : comp.molecularWeight || "—";
               const evidenceLabel =
-                comp.verificationStatus === "LITERATURE_VERIFIED"
-                  ? "Literature"
-                  : comp.verificationStatus === "PENDING_VERIFICATION"
-                    ? "Pending"
-                    : "Database";
+                comp.evidenceClassification === "EXPERIMENTALLY_IDENTIFIED"
+                  ? "Experimentally Identified"
+                  : comp.evidenceClassification === "LITERATURE_REPORTED"
+                    ? "Literature Reported"
+                    : comp.evidenceClassification === "DATABASE_ASSOCIATED"
+                      ? "Database Associated"
+                      : comp.evidenceClassification === "PREDICTED"
+                        ? "Predicted"
+                        : comp.verificationStatus === "LITERATURE_VERIFIED"
+                          ? "Experimentally Identified"
+                          : comp.verificationStatus === "PENDING_VERIFICATION"
+                            ? "Pending"
+                            : "Database Associated";
               return (
                 <div
                   key={comp.id}
@@ -1017,6 +1116,26 @@ export default function BotanicalStep1Section({
                 </button>
               </div>
               <div className="space-y-3 text-xs">
+                {verifiedPlant?.botanicalDescription && (
+                  <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-3">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
+                      Botanical Description
+                    </p>
+                    <p className="leading-relaxed text-[#52645d]">
+                      {verifiedPlant.botanicalDescription}
+                    </p>
+                  </div>
+                )}
+                {verifiedPlant?.taxonomicNote && (
+                  <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                      Taxonomic Note
+                    </p>
+                    <p className="leading-relaxed text-amber-950/90">
+                      {verifiedPlant.taxonomicNote}
+                    </p>
+                  </div>
+                )}
                 <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-3">
                   <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
                     Traditional Uses
@@ -1033,6 +1152,16 @@ export default function BotanicalStep1Section({
                     {traditionalPrepText}
                   </p>
                 </div>
+                {verifiedPlant?.safetyNotes && (
+                  <div className="rounded-xl border border-rose-200/70 bg-rose-50/40 p-3">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-rose-800">
+                      Safety &amp; Toxicity Notes
+                    </p>
+                    <p className="leading-relaxed text-rose-950/90">
+                      {verifiedPlant.safetyNotes}
+                    </p>
+                  </div>
+                )}
                 {verifiedPlant?.documentedParts?.length ? (
                   <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-3">
                     <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
@@ -1051,6 +1180,68 @@ export default function BotanicalStep1Section({
                   </div>
                 ) : null}
                 <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-3">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
+                    References &amp; Scientific Literature ({verifiedPlant?.references?.length || 0})
+                  </p>
+                  {verifiedPlant?.references?.length ? (
+                    <div className="space-y-2">
+                      {verifiedPlant.references.map((ref) => (
+                        <div
+                          key={ref.id}
+                          className="rounded-lg border border-[#e2ece6] bg-white p-2.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <p className="font-semibold text-[#0f2c20] leading-snug">{ref.title}</p>
+                            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              {ref.evidenceType}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-[#52645d]">
+                            {ref.authors}
+                            {ref.year ? ` (${ref.year})` : ""} · <span className="font-medium">{ref.journalOrSource}</span>
+                          </p>
+                          {ref.notes && (
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#6b7f76]">
+                              {ref.notes}
+                            </p>
+                          )}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px]">
+                            <span className="rounded bg-[#f2f7f4] px-1.5 py-0.5 font-medium text-[#3b5449]">
+                              Plant Part: {ref.plantPartStudied}
+                            </span>
+                            {ref.pmid && (
+                              <span className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-mono text-teal-800">
+                                PMID: {ref.pmid}
+                              </span>
+                            )}
+                            {ref.doi && (
+                              <a
+                                href={`https://doi.org/${ref.doi}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-emerald-800 hover:underline"
+                              >
+                                DOI: {ref.doi}
+                              </a>
+                            )}
+                            <a
+                              href={ref.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                            >
+                              View source
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#8aa094]">No traceable references on record.</p>
+                  )}
+                </div>
+                <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-3">
                   <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
                     Source
                   </p>
@@ -1065,6 +1256,24 @@ export default function BotanicalStep1Section({
                       Open source
                       <ExternalLink className="h-3 w-3" />
                     </a>
+                  )}
+                  {(verifiedPlant?.imageAttribution || verifiedPlant?.imageAuthor) && (
+                    <div className="mt-2.5 border-t border-[#e2ece6] pt-2 text-[10.5px] text-[#6b7f76]">
+                      <span className="font-semibold text-[#3b5449]">Photograph Attribution: </span>
+                      {verifiedPlant.imageAttribution ||
+                        `${verifiedPlant.imageAuthor}${verifiedPlant.imageLicense ? ` (${verifiedPlant.imageLicense})` : ""}`}
+                      {verifiedPlant.imageSourceUrl && (
+                        <a
+                          href={verifiedPlant.imageSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-1.5 inline-flex items-center gap-0.5 font-semibold text-emerald-800 hover:underline"
+                        >
+                          Wikimedia Commons
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1155,20 +1364,46 @@ export default function BotanicalStep1Section({
                 </div>
                 <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-2.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
-                    Evidence
+                    Evidence Classification
                   </p>
                   <p className="mt-0.5 font-semibold text-[#0f2c20]">
-                    {selectedPhytoModal.verificationStatus === "LITERATURE_VERIFIED"
-                      ? "Literature-verified"
-                      : selectedPhytoModal.verificationStatus === "PENDING_VERIFICATION"
-                        ? "Pending verification"
-                        : "Database-verified"}
+                    {selectedPhytoModal.evidenceClassification === "EXPERIMENTALLY_IDENTIFIED"
+                      ? "Experimentally Identified"
+                      : selectedPhytoModal.evidenceClassification === "LITERATURE_REPORTED"
+                        ? "Literature Reported"
+                        : selectedPhytoModal.evidenceClassification === "DATABASE_ASSOCIATED"
+                          ? "Database Associated"
+                          : selectedPhytoModal.evidenceClassification === "PREDICTED"
+                            ? "Predicted (Unconfirmed)"
+                            : selectedPhytoModal.verificationStatus === "LITERATURE_VERIFIED"
+                              ? "Experimentally Identified"
+                              : "Database Associated"}
                   </p>
                   <p className="text-[10px] text-[#8aa094]">
-                    {selectedPhytoModal.plantPartReported || "Plant part not specified"}
+                    Part: {selectedPhytoModal.plantPartReported || "Not specified"}
                   </p>
                 </div>
               </div>
+              {selectedPhytoModal.iupacName && (
+                <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-2.5 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
+                    IUPAC Name
+                  </p>
+                  <p className="mt-0.5 break-words text-[11px] text-[#33443c]">
+                    {selectedPhytoModal.iupacName}
+                  </p>
+                </div>
+              )}
+              {selectedPhytoModal.inchiKey && (
+                <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-2.5 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
+                    InChIKey
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10.5px] text-[#33443c]">
+                    {selectedPhytoModal.inchiKey}
+                  </p>
+                </div>
+              )}
               {selectedPhytoModal.smiles && (
                 <div className="rounded-xl border border-[#e8f0eb] bg-[#f7faf8] p-2.5 text-xs">
                   <div className="mb-1 flex items-center justify-between">

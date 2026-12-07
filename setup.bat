@@ -240,33 +240,20 @@ if ($mysqlPortOpen) {
         } catch {}
     }
 
-    # 2. Check if baseline tables exist (e.g. users table)
-    $hasUsers = $false
-    if ($mysqlBin) {
-        try {
-            $tableCountCheck = & $mysqlBin -u root natureaide_db -N -e "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'natureaide_db' AND table_name = 'users';" 2>$null
-            if ($tableCountCheck -and [int]($tableCountCheck.Trim()) -gt 0) {
-                $hasUsers = $true
-            }
-        } catch {}
-    }
-
-    # 3. Seed baseline users & verified medicinal plant catalog if database is fresh
-    if (-not $hasUsers) {
-        Write-Info "Fresh database detected. Initializing tables, default users, and verified medicinal plant catalog..."
-        try {
-            $initProcess = Start-Process -FilePath $npmCmd -ArgumentList "exec -- tsx scripts/init-db.ts" -WorkingDirectory $ScriptDir -Wait -PassThru -NoNewWindow
-            if ($initProcess.ExitCode -eq 0) {
-                Write-Success "Baseline seed data successfully populated."
-            } else {
-                Write-WarningMsg "init-db reported non-zero exit code ($($initProcess.ExitCode)). Migrations will proceed."
-            }
-        } catch {
-            Write-WarningMsg "Could not run init-db script: $_"
+    # 2. Verify InnoDB table health, auto-repair corrupted tables (errno 1932), and seed if empty
+    Write-Info "Checking InnoDB table health and seeding baseline accounts if needed..."
+    try {
+        $repairProcess = Start-Process -FilePath $npmCmd -ArgumentList "run db:repair" -WorkingDirectory $ScriptDir -Wait -PassThru -NoNewWindow
+        if ($repairProcess.ExitCode -eq 0) {
+            Write-Success "Database health & baseline seed verified."
+        } else {
+            Write-WarningMsg "db:repair reported exit code $($repairProcess.ExitCode). Migrations will proceed."
         }
+    } catch {
+        Write-WarningMsg "Could not run db:repair automatically: $_"
     }
 
-    # 4. Synchronize pending migrations across Community, Researcher, Reviewer, and Shared
+    # 3. Synchronize pending migrations across Community, Researcher, Reviewer, and Shared
     Write-Info "Executing pending migrations across Community, Researcher, Reviewer, and Shared..."
     Write-Host ""
     try {

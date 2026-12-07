@@ -160,6 +160,70 @@ function isPlantsTableEngineError(err: any): boolean {
   );
 }
 
+function isMissingPlantsBotanicalColumnError(err: any): boolean {
+  const msg = String(err?.message || err?.sqlMessage || "");
+  if (!(err?.code === "ER_BAD_FIELD_ERROR" || err?.errno === 1054 || msg.includes("Unknown column"))) {
+    return false;
+  }
+  return [
+    "botanical_synonyms",
+    "local_names",
+    "plant_parts_used",
+    "source_organization",
+    "source_url",
+    "source_verified",
+    "source_verified_at",
+    "is_pitahc",
+    "image_path",
+    "image_source_url",
+    "image_verified",
+    "family",
+  ].some((col) => msg.includes(col));
+}
+
+let plantsColumnsRepairPromise: Promise<void> | null = null;
+
+async function ensurePlantsV2Columns(
+  originalQuery: (...args: any[]) => Promise<any>
+): Promise<void> {
+  if (plantsColumnsRepairPromise) return plantsColumnsRepairPromise;
+  plantsColumnsRepairPromise = (async () => {
+    try {
+      const columnsToEnsure: Array<[string, string]> = [
+        ["family", "VARCHAR(191) DEFAULT NULL"],
+        ["image_path", "VARCHAR(500) DEFAULT NULL"],
+        ["image_source_url", "VARCHAR(1000) DEFAULT NULL"],
+        ["image_verified", "TINYINT(1) NOT NULL DEFAULT 1"],
+        ["is_pitahc", "TINYINT(1) NOT NULL DEFAULT 0"],
+        ["botanical_synonyms", "TEXT DEFAULT NULL"],
+        ["local_names", "TEXT DEFAULT NULL"],
+        ["plant_parts_used", "VARCHAR(255) DEFAULT NULL"],
+        ["source_organization", "VARCHAR(255) DEFAULT NULL"],
+        ["source_url", "VARCHAR(500) DEFAULT NULL"],
+        ["source_verified", "TINYINT(1) NOT NULL DEFAULT 1"],
+        ["source_verified_at", "DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)"],
+      ];
+
+      const [existingCols]: any = await originalQuery(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'plants'`
+      );
+      const existingSet = new Set(
+        (existingCols || []).map((r: any) => String(r.COLUMN_NAME || "").toLowerCase())
+      );
+
+      for (const [colName, colDef] of columnsToEnsure) {
+        if (!existingSet.has(colName.toLowerCase())) {
+          await originalQuery(`ALTER TABLE plants ADD COLUMN \`${colName}\` ${colDef}`);
+        }
+      }
+    } finally {
+      plantsColumnsRepairPromise = null;
+    }
+  })();
+  return plantsColumnsRepairPromise;
+}
+
 function isMissingExecutiveSummaryError(err: any): boolean {
   const msg = String(err?.message || err?.sqlMessage || "");
   return (
@@ -210,6 +274,15 @@ function normalizePoolError(err: any): Error {
       { code: "ECONNREFUSED", fatal: true, cause: err }
     );
   }
+  const msg = String(err?.sqlMessage || err?.message || "");
+  if (err?.errno === 1932 || msg.includes("doesn't exist in engine")) {
+    return Object.assign(
+      new Error(
+        `${msg}. XAMPP InnoDB table metadata is out of sync — run 'npm run db:repair' to automatically rebuild broken tables and restore baseline accounts.`
+      ),
+      { code: "ER_NO_SUCH_TABLE_IN_ENGINE", errno: 1932, sqlMessage: err?.sqlMessage, cause: err }
+    );
+  }
   return err instanceof Error ? err : Object.assign(new Error(String(err)), { cause: err });
 }
 
@@ -223,6 +296,10 @@ if (!global.mysqlPoolPatched) {
     } catch (err: any) {
       if (isPlantsTableEngineError(err)) {
         await ensurePlantsTableHealthy(rawPool, origQuery as any);
+        return await (origQuery as any)(...args);
+      }
+      if (isMissingPlantsBotanicalColumnError(err)) {
+        await ensurePlantsV2Columns(origQuery as any);
         return await (origQuery as any)(...args);
       }
       if (isMissingExecutiveSummaryError(err)) {
@@ -239,6 +316,10 @@ if (!global.mysqlPoolPatched) {
     } catch (err: any) {
       if (isPlantsTableEngineError(err)) {
         await ensurePlantsTableHealthy(rawPool, origQuery as any);
+        return await (origExecute as any)(...args);
+      }
+      if (isMissingPlantsBotanicalColumnError(err)) {
+        await ensurePlantsV2Columns(origQuery as any);
         return await (origExecute as any)(...args);
       }
       if (isMissingExecutiveSummaryError(err)) {

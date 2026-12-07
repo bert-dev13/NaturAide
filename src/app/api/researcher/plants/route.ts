@@ -18,8 +18,10 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.trim().toLowerCase();
 
     const [plants]: any = await pool.query(
-      `SELECT id, slug, commonName, scientificName, category, is_pitahc,
-              local_names, plant_parts_used, COALESCE(local_image_path, imageUrl) as imageUrl
+      `SELECT id, slug, commonName, scientificName, family, category, is_pitahc,
+              local_names, botanical_synonyms, botanical_description, taxonomic_note,
+              plant_parts_used, pharmacopeia_status, verification_status,
+              COALESCE(local_image_path, imageUrl) as imageUrl
        FROM plants
        ORDER BY is_pitahc DESC, commonName ASC`
     );
@@ -28,18 +30,32 @@ export async function GET(request: Request) {
 
     for (const p of plants) {
       const reg = getBotanicalPlantRecord(p.id) || getBotanicalPlantRecord(p.commonName);
+      const refs = reg?.references || [];
       plantMap.set(p.id, {
         id: p.id,
         slug: p.slug || p.id,
         commonName: p.commonName,
-        scientificName: p.scientificName,
-        family: reg?.family || "Not documented",
+        scientificName: p.scientificName || reg?.scientificName || "",
+        family: p.family || reg?.family || "Not documented",
         localNames: reg?.localNames || p.local_names || "Not documented",
         category: p.category || reg?.category || "Medicinal Plant",
         isPitahc: Boolean(p.is_pitahc || reg?.isPitahc),
-        documentedParts: reg?.documentedParts || (p.plant_parts_used ? [p.plant_parts_used] : ["Leaves"]),
-        imageUrl: resolvePlantImage(p.imageUrl || reg?.imageUrl || "/images/placeholder-plant.jpg"),
-        botanicalSynonyms: reg?.botanicalSynonyms || "Not documented",
+        is_pitahc: p.is_pitahc || reg?.isPitahc ? 1 : 0,
+        verificationStatus: p.verification_status || reg?.verificationStatus || (refs.length > 0 ? "VERIFIED" : "PENDING_VERIFICATION"),
+        documentedParts: reg?.documentedParts || (p.plant_parts_used ? String(p.plant_parts_used).split(",").map((s: string) => s.trim()).filter(Boolean) : ["Leaves"]),
+        imageUrl: resolvePlantImage(p.imageUrl || reg?.imageUrl || "/images/plants/placeholder.svg"),
+        imageSource: reg?.imageSource || "Wikimedia Commons",
+        imageSourceUrl: reg?.imageSourceUrl || null,
+        imageAuthor: reg?.imageAuthor || null,
+        imageLicense: reg?.imageLicense || null,
+        imageAttribution: reg?.imageAttribution || null,
+        imageVerified: Boolean(reg?.imageVerified ?? true),
+        botanicalSynonyms: p.botanical_synonyms || reg?.botanicalSynonyms || "Not documented",
+        botanicalDescription: p.botanical_description || reg?.botanicalDescription || "",
+        taxonomicNote: p.taxonomic_note || reg?.taxonomicNote || null,
+        pharmacopeiaStatus: p.pharmacopeia_status || reg?.pharmacopeiaStatus || "",
+        referencesCount: refs.length,
+        references: refs,
       });
     }
 
@@ -54,9 +70,16 @@ export async function GET(request: Request) {
           localNames: reg.localNames,
           category: reg.category,
           isPitahc: reg.isPitahc,
+          is_pitahc: reg.isPitahc ? 1 : 0,
+          verificationStatus: reg.verificationStatus,
           documentedParts: reg.documentedParts,
           imageUrl: resolvePlantImage(reg.imageUrl),
           botanicalSynonyms: reg.botanicalSynonyms,
+          botanicalDescription: reg.botanicalDescription,
+          taxonomicNote: reg.taxonomicNote || null,
+          pharmacopeiaStatus: reg.pharmacopeiaStatus,
+          referencesCount: reg.references.length,
+          references: reg.references,
         });
       }
     }

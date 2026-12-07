@@ -145,6 +145,38 @@ async function runStatus() {
   }
 }
 
+async function cleanupCorruptedInnoDbTables(conn: PoolConnection): Promise<number> {
+  const [tables]: any = await conn.query("SHOW TABLES");
+  const broken: string[] = [];
+  for (const row of tables) {
+    const tbl = Object.values(row)[0] as string;
+    try {
+      await conn.query(`SELECT 1 FROM \`${tbl}\` LIMIT 1`);
+    } catch (err: any) {
+      const msg = String(err?.sqlMessage || err?.message || "");
+      if (
+        err?.errno === 1932 ||
+        err?.errno === 1812 ||
+        err?.code === "ER_NO_SUCH_TABLE_IN_ENGINE" ||
+        msg.includes("doesn't exist in engine") ||
+        msg.includes("Tablespace is missing")
+      ) {
+        broken.push(tbl);
+      }
+    }
+  }
+  if (broken.length > 0) {
+    console.log(`[REPAIR] Detected ${broken.length} corrupted InnoDB table(s) (errno 1932). Dropping orphaned metadata...`);
+    await conn.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const tbl of broken) {
+      await conn.query(`DROP TABLE IF EXISTS \`${tbl}\``);
+    }
+    await conn.query("DROP TABLE IF EXISTS `schema_migrations`");
+    await conn.query("SET FOREIGN_KEY_CHECKS = 1");
+  }
+  return broken.length;
+}
+
 async function runMigrate() {
   await ensureDatabaseExists();
   const pool = mysql.createPool({
@@ -160,6 +192,7 @@ async function runMigrate() {
   const conn = await pool.getConnection();
 
   try {
+    await cleanupCorruptedInnoDbTables(conn);
     await ensureMigrationTable(conn);
 
     const [rows]: any = await conn.query("SELECT id FROM schema_migrations");
@@ -236,7 +269,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error("Migration runner terminated with error:", err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error("Migration runner terminated with error:", err);
+    process.exit(1);
+  });

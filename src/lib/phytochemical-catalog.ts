@@ -21,6 +21,12 @@ export interface PhytochemicalEvidenceItem {
   summary?: string;
 }
 
+export type CompoundEvidenceClassification =
+  | "EXPERIMENTALLY_IDENTIFIED"
+  | "LITERATURE_REPORTED"
+  | "DATABASE_ASSOCIATED"
+  | "PREDICTED";
+
 export interface CuratedPhytochemical {
   plantId: string;
   plantCommonName: string;
@@ -33,9 +39,12 @@ export interface CuratedPhytochemical {
   compoundClass: string;
   pubchemId: string;
   smiles: string;
+  isomericSmiles?: string;
+  inchiKey?: string;
   plantPartReported: string;
   references: PhytochemicalEvidenceItem[];
   verificationStatus: "VERIFIED_DATABASE" | "LITERATURE_VERIFIED" | "PENDING_VERIFICATION";
+  evidenceClassification?: CompoundEvidenceClassification;
 }
 
 /**
@@ -114,12 +123,61 @@ export const BOTANICAL_SYNONYM_MAP: Record<string, string> = {
   "ulasimang bato": "ulasimang-bato",
   "pansit-pansitan": "ulasimang-bato",
 
-  // Mentha cordifolia (Yerba Buena)
+  // Mentha × villosa / Mentha cordifolia (Yerba Buena)
+  "mentha × villosa": "yerba-buena",
+  "mentha × villosa huds.": "yerba-buena",
+  "mentha x villosa": "yerba-buena",
+  "mentha x villosa huds.": "yerba-buena",
+  "mentha villosa": "yerba-buena",
   "mentha cordifolia": "yerba-buena",
   "mentha x cordifolia opiz": "yerba-buena",
   "clinopodium douglasii": "yerba-buena",
   "mentha arvensis var. javanica": "yerba-buena",
   "yerba buena": "yerba-buena",
+
+  // Expanded Verified Botanical Registry (11 species including Calabash)
+  "moringa oleifera": "malunggay",
+  "moringa oleifera lam.": "malunggay",
+  "malunggay": "malunggay",
+  "moringa": "malunggay",
+  "coleus amboinicus": "oregano",
+  "coleus amboinicus lour.": "oregano",
+  "plectranthus amboinicus": "oregano",
+  "oregano": "oregano",
+  "suganda": "oregano",
+  "lagerstroemia speciosa": "banaba",
+  "lagerstroemia speciosa (l.) pers.": "banaba",
+  "banaba": "banaba",
+  "centella asiatica": "gotu-kola",
+  "centella asiatica (l.) urb.": "gotu-kola",
+  "gotu kola": "gotu-kola",
+  "takip-kohol": "gotu-kola",
+  "aloe vera": "aloe-vera",
+  "aloe barbadensis": "aloe-vera",
+  "sabila": "aloe-vera",
+  "citrus × microcarpa": "calamansi",
+  "citrus x microcarpa": "calamansi",
+  "citrus microcarpa": "calamansi",
+  "citrofortunella microcarpa": "calamansi",
+  "calamansi": "calamansi",
+  "kalamansi": "calamansi",
+  "carica papaya": "papaya",
+  "carica papaya l.": "papaya",
+  "papaya": "papaya",
+  "cymbopogon citratus": "lemongrass",
+  "lemongrass": "lemongrass",
+  "tanglad": "lemongrass",
+  "allium cepa": "onion",
+  "allium cepa l.": "onion",
+  "onion": "onion",
+  "sibuyas": "onion",
+  "azadirachta indica": "neem",
+  "azadirachta indica a.juss.": "neem",
+  "neem": "neem",
+  "crescentia cujete": "calabash",
+  "crescentia cujete l.": "calabash",
+  "calabash": "calabash",
+  "miracle fruit": "calabash",
 };
 
 /**
@@ -1174,8 +1232,14 @@ export async function syncPhytochemicalCatalog(): Promise<{
       [c.plantId, c.compoundName.trim(), c.pubchemId]
     );
 
+    const evidenceClass =
+      c.evidenceClassification ||
+      (c.references?.some((r) => ["ISOLATION", "GC_MS", "LC_MS", "SPECTROSCOPIC_ID"].includes(r.evidenceType))
+        ? "EXPERIMENTALLY_IDENTIFIED"
+        : "LITERATURE_REPORTED");
+
     if (existing.length > 0) {
-      // Update with enriched molecular and evidence data
+      // Update with enriched molecular and evidence data (preserving existing ID)
       await pool.query(
         `
         UPDATE plant_compounds
@@ -1186,9 +1250,12 @@ export async function syncPhytochemicalCatalog(): Promise<{
             compoundClass = COALESCE(?, compoundClass),
             pubchemId = COALESCE(?, pubchemId),
             smiles = COALESCE(?, smiles),
+            isomericSmiles = COALESCE(?, isomericSmiles),
+            inchiKey = COALESCE(?, inchiKey),
             plantPartReported = COALESCE(?, plantPartReported),
             referencesData = ?,
-            verificationStatus = ?
+            verificationStatus = ?,
+            evidenceClassification = COALESCE(?, evidenceClassification)
         WHERE id = ?
         `,
         [
@@ -1199,9 +1266,12 @@ export async function syncPhytochemicalCatalog(): Promise<{
           c.compoundClass || null,
           c.pubchemId || null,
           c.smiles || null,
+          c.isomericSmiles || c.smiles || null,
+          c.inchiKey || null,
           c.plantPartReported || "Leaves",
           referencesJson,
           c.verificationStatus || "VERIFIED_DATABASE",
+          evidenceClass,
           existing[0].id,
         ]
       );
@@ -1212,9 +1282,9 @@ export async function syncPhytochemicalCatalog(): Promise<{
         INSERT INTO plant_compounds (
           plantId, plantScientificName, plantCommonName, compoundName,
           iupacName, molecularFormula, molecularWeight, compoundClass,
-          pubchemId, smiles, plantPartReported, referencesData,
-          verificationStatus, createdAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+          pubchemId, smiles, isomericSmiles, inchiKey, plantPartReported,
+          referencesData, verificationStatus, evidenceClassification, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
         `,
         [
           c.plantId,
@@ -1227,9 +1297,12 @@ export async function syncPhytochemicalCatalog(): Promise<{
           c.compoundClass || null,
           c.pubchemId || null,
           c.smiles || null,
+          c.isomericSmiles || c.smiles || null,
+          c.inchiKey || null,
           c.plantPartReported || "Leaves",
           referencesJson,
           c.verificationStatus || "VERIFIED_DATABASE",
+          evidenceClass,
         ]
       );
       synced++;
@@ -1260,9 +1333,12 @@ export async function ensurePlantCompoundsTable(): Promise<void> {
       compoundClass VARCHAR(100) NULL,
       pubchemId VARCHAR(50) NULL,
       smiles VARCHAR(500) NULL,
+      isomericSmiles VARCHAR(500) NULL,
+      inchiKey VARCHAR(64) NULL,
       plantPartReported VARCHAR(150) NULL,
       referencesData JSON NULL,
       verificationStatus VARCHAR(50) DEFAULT 'VERIFIED_DATABASE',
+      evidenceClassification VARCHAR(64) DEFAULT 'EXPERIMENTALLY_IDENTIFIED',
       submittedByResearcherId INT NULL,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_plant_sci (plantScientificName),
@@ -1285,9 +1361,12 @@ function curatedAsRows(plantId: string) {
     compoundClass: item.compoundClass,
     pubchemId: item.pubchemId,
     smiles: item.smiles,
+    isomericSmiles: item.isomericSmiles || item.smiles,
+    inchiKey: item.inchiKey || null,
     plantPartReported: item.plantPartReported,
     referencesData: item.references,
     verificationStatus: item.verificationStatus || "VERIFIED_DATABASE",
+    evidenceClassification: item.evidenceClassification || "EXPERIMENTALLY_IDENTIFIED",
   }));
 }
 
@@ -1308,7 +1387,8 @@ async function queryPlantCompounds(
       `
       SELECT id, plantId, plantScientificName, plantCommonName, compoundName,
              iupacName, molecularFormula, molecularWeight, compoundClass,
-             pubchemId, smiles, plantPartReported, referencesData, verificationStatus
+             pubchemId, smiles, isomericSmiles, inchiKey, plantPartReported,
+             referencesData, verificationStatus, evidenceClassification
       FROM plant_compounds
       WHERE plantId = ?
       ORDER BY compoundName ASC
@@ -1341,7 +1421,8 @@ async function queryPlantCompounds(
     `
     SELECT id, plantId, plantScientificName, plantCommonName, compoundName,
            iupacName, molecularFormula, molecularWeight, compoundClass,
-           pubchemId, smiles, plantPartReported, referencesData, verificationStatus
+           pubchemId, smiles, isomericSmiles, inchiKey, plantPartReported,
+           referencesData, verificationStatus, evidenceClassification
     FROM plant_compounds
     WHERE ${clauses.join(" OR ")}
     ORDER BY compoundName ASC

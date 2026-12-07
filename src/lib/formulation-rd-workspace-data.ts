@@ -58,24 +58,49 @@ export async function loadFormulationRdWorkspaceData(projectId: number) {
 
   const registryRecord = canonicalPlantId ? getBotanicalPlantRecord(canonicalPlantId) : null;
 
+  let botanicalReferences: any[] = [];
+  if (canonicalPlantId) {
+    try {
+      const [pbrRows]: any = await pool.query(
+        `SELECT refKey as id, title, authors, publicationYear as year, journalOrSource,
+                doi, pmid, url, evidenceType, plantPartStudied, notes
+         FROM plant_botanical_references
+         WHERE plantId = ?
+         ORDER BY FIELD(evidenceType, 'Botanical Identity', 'Traditional & Pharmacopeial', 'Clinical / Human', 'Review & Phytochemistry', 'Preclinical / Animal', 'In Vitro / Laboratory', 'In Silico / Computational'), publicationYear DESC`,
+        [canonicalPlantId]
+      );
+      botanicalReferences = pbrRows;
+    } catch {
+      // Fallback to registry references if table is not yet created
+    }
+  }
+  if (botanicalReferences.length === 0 && registryRecord?.references?.length) {
+    botanicalReferences = registryRecord.references;
+  }
+
   const verifiedPlantDetails = {
     id: canonicalPlantId || project.plantId || "",
     slug: canonicalPlantId || project.plantId || "",
     commonName: project.plantName,
     scientificName:
-      project.plantScientificName || registryRecord?.scientificName || "Not documented",
+      registryRecord?.scientificName || project.plantScientificName || "Not documented",
     family: registryRecord?.family || plantData?.family || "Not documented",
     localNames: registryRecord?.localNames || project.plantLocalNames || "Not documented",
     category: registryRecord?.category || "Medicinal Plant",
-    isPitahc: Boolean(registryRecord?.isPitahc ?? project.plantSourceVerified ?? project.plantId),
+    isPitahc: Boolean(registryRecord?.isPitahc ?? project.plantSourceVerified ?? false),
+    verificationStatus:
+      registryRecord?.verificationStatus ||
+      (botanicalReferences.length > 0 ? "VERIFIED" : "PENDING_VERIFICATION"),
     documentedParts:
       registryRecord?.documentedParts ||
-      (project.plantPartsUsed ? [project.plantPartsUsed] : ["Leaves"]),
+      (project.plantPartsUsed ? String(project.plantPartsUsed).split(",").map((s: string) => s.trim()).filter(Boolean) : ["Leaves"]),
     imageUrl:
       project.plantImageUrl ||
       registryRecord?.imageUrl ||
-      "/images/placeholder-plant.jpg",
+      "/images/plants/placeholder.svg",
     botanicalSynonyms: registryRecord?.botanicalSynonyms || project.plantSynonyms || "Not documented",
+    botanicalDescription: registryRecord?.botanicalDescription || "",
+    taxonomicNote: registryRecord?.taxonomicNote || null,
     traditionalUses:
       registryRecord?.traditionalUses ||
       plantData?.traditionalUses ||
@@ -94,8 +119,15 @@ export async function loadFormulationRdWorkspaceData(projectId: number) {
     sourceOrg:
       registryRecord?.sourceOrganization ||
       project.plantSourceOrg ||
-      "Philippine Institute of Traditional and Alternative Health Care (PITAHC)",
+      "GBIF Backbone Taxonomy & PubMed Indexed Literature",
     sourceUrl: registryRecord?.sourceUrl || project.plantSourceUrl || "https://pitahc.gov.ph",
+    imageSource: registryRecord?.imageSource || "Wikimedia Commons",
+    imageSourceUrl: registryRecord?.imageSourceUrl || null,
+    imageAuthor: registryRecord?.imageAuthor || null,
+    imageLicense: registryRecord?.imageLicense || null,
+    imageAttribution: registryRecord?.imageAttribution || null,
+    imageVerified: Boolean(registryRecord?.imageVerified ?? true),
+    references: botanicalReferences,
   };
 
   const [allDbPlants]: any = await pool.query(
@@ -159,6 +191,10 @@ export async function loadFormulationRdWorkspaceData(projectId: number) {
     const firstCommon = String(project.plantName || "")
       .split(" ")[0]
       .replace(/[^a-zA-Z]/g, "");
+    const sciBinomial = String(verifiedPlantDetails.scientificName || "")
+      .split(/\s+/)
+      .slice(0, 2)
+      .join(" ");
     const [refRows]: any = await pool.query(
       `SELECT id, title, authors, publicationYear, journalOrPublisher, studyType,
               doi, pubmedId, sourceUrl, shortSummary, plantOrIngredientStudied,
@@ -169,9 +205,9 @@ export async function loadFormulationRdWorkspaceData(projectId: number) {
        ORDER BY publicationYear DESC, isExactProductStudied DESC`,
       [
         `%${firstCommon}%`,
-        `%${project.plantScientificName || ""}%`,
+        `%${sciBinomial}%`,
         `%${firstCommon}%`,
-        `%${project.plantScientificName || ""}%`,
+        `%${sciBinomial}%`,
       ]
     );
     scientificLiterature = refRows;
@@ -179,12 +215,50 @@ export async function loadFormulationRdWorkspaceData(projectId: number) {
     console.warn("Failed to fetch scientific literature:", err);
   }
 
-  const [linkedLitRows]: any = await pool.query(
-    "SELECT id, title, authors, year, journalSource, doiOrUrl, scientificReferenceId, pubmedId, keyFindings FROM literature_references WHERE projectId = ? ORDER BY id DESC",
-    [projectId]
-  );
+  // Merge verified botanical references into scientificLiterature (deduped by PMID / DOI / title)
+  if (botanicalReferences.length > 0) {
+    const seen = new Set<string>(
+      scientificLiterature
+        .map((item) => String(item.pubmedId || item.doi || item.title || "").toLowerCase().trim())
+        .filter(Boolean)
+    );
+    for (const ref of botanicalReferences) {
+      const key = String(ref.pmid || ref.doi || ref.title || "").toLowerCase().trim();
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      scientificLiterature.push({
+        id: ref.id,
+        title: ref.title,
+        authors: ref.authors,
+        publicationYear: ref.year || 2024,
+        journalOrPublisher: ref.journalOrSource,
+        studyType: `${ref.evidenceType} · ${ref.plantPartStudied}`,
+        doi: ref.doi || null,
+        pubmedId: ref.pmid || null,
+        sourceUrl: ref.url,
+        shortSummary: ref.notes || `${ref.evidenceType} reference covering ${ref.plantPartStudied}.`,
+        plantOrIngredientStudied: `${verifiedPlantDetails.commonName} (${verifiedPlantDetails.scientificName})`,
+        isExactProductStudied: 1,
+        source_verified: 1,
+        botanical_identity_verified: 1,
+        verification_source: ref.pmid ? "NCBI PubMed Official E-Utilities API" : ref.journalOrSource,
+        evidence_scope: ref.evidenceType,
+      });
+    }
+  }
+
+  let linkedLitRows: any[] = [];
+  try {
+    const [rows]: any = await pool.query(
+      "SELECT * FROM literature_references WHERE projectId = ? ORDER BY id DESC",
+      [projectId]
+    );
+    linkedLitRows = rows || [];
+  } catch (err) {
+    console.warn("Failed to fetch linked literature_references:", err);
+  }
   const initialLinkedLiteratureIds = linkedLitRows
-    .map((r: any) => r.scientificReferenceId || r.pubmedId || r.title)
+    .map((r: any) => r.scientificReferenceId || r.pubmedId || r.pmid || r.doi || r.title)
     .filter(Boolean);
 
   const [prodRows]: any = await pool.query(

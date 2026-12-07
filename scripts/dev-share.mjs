@@ -315,6 +315,7 @@ async function main() {
   if (!mysqlReachable) fail("MySQL connection failed. Start MySQL in XAMPP and retry.")
 
   let connection
+  let needsDbRepair = false
   try {
     connection = await mysql.createConnection({
       host: process.env.DB_HOST,
@@ -325,10 +326,37 @@ async function main() {
       connectTimeout: 8000,
     })
     await connection.query("SELECT 1 AS ok")
+    try {
+      await connection.query("SELECT 1 FROM users LIMIT 1")
+    } catch (tableErr) {
+      const msg = String(tableErr?.sqlMessage || tableErr?.message || "")
+      if (
+        tableErr?.errno === 1932 ||
+        tableErr?.errno === 1812 ||
+        tableErr?.errno === 1146 ||
+        msg.includes("doesn't exist")
+      ) {
+        needsDbRepair = true
+      }
+    }
   } catch {
     fail("MySQL connection failed. Start MySQL in XAMPP and retry.")
   } finally {
     if (connection) await connection.end().catch(() => {})
+  }
+
+  if (needsDbRepair) {
+    statusLine("Database Repair", "⚠ Corrupted/missing InnoDB tables detected — running auto-repair...")
+    const npxBin = process.platform === "win32" ? "npx.cmd" : "npx"
+    try {
+      execFileSync(npxBin, ["tsx", "scripts/repair-db.ts"], {
+        cwd: root,
+        stdio: "inherit",
+        shell: true,
+      })
+    } catch {
+      fail("Automatic database repair failed. Run 'npm run db:repair' manually and retry.")
+    }
   }
   statusLine("MySQL", "✓ Connected")
   statusLine("Database", `✓ ${process.env.DB_NAME}`)

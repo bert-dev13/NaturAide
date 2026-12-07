@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
@@ -581,184 +581,417 @@ export default function ProductSelectionStep2Section({
         </div>
       </motion.section>
 
-      {/* Product Format + Target Applications (combined) */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, delay: 0.03, ease: easeOut }}
-        className="rounded-2xl border border-[#d7e4dc]/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-5"
-      >
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {/* Product Format dropdown */}
-          <div>
-            <label className={labelClass}>
-              <Package className="h-4 w-4 text-emerald-700" />
-              Product Format
-            </label>
-            <select
-              value={formatSelectValue}
-              onChange={(e) => handleFormatDropdownChange(e.target.value)}
-              className={selectFieldClass}
-              disabled={readOnly}
-            >
-              <option value="">
-                {productSelection.deliveryFormat && !formatSelectValue
-                  ? productSelection.deliveryFormat
-                  : "Select product format…"}
-              </option>
-              {(["Topical", "Oral", "Other"] as ProductRoute[]).map((groupRoute) => {
-                const groupPresets = PRODUCT_FORMAT_PRESETS.filter((p) => p.route === groupRoute);
-                if (groupPresets.length === 0) return null;
-                return (
-                  <optgroup key={groupRoute} label={groupRoute}>
-                    {groupPresets.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </select>
-            {!formatSelectValue && productSelection.deliveryFormat ? (
-              <p className="mt-1.5 text-xs text-[#8aa094]">
-                Current: {productSelection.deliveryFormat}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Target Applications dropdown */}
-          <div ref={appsDropdownRef} className="relative">
-            <label className={labelClass}>
-              Target Applications
-            </label>
-            <button
-              type="button"
-              disabled={readOnly}
-              onClick={() => !readOnly && setAppsDropdownOpen((o) => !o)}
-              className={`${selectFieldClass} flex items-center justify-between gap-2 text-left ${
-                readOnly ? "" : "cursor-pointer"
-              }`}
-            >
-              <span className="truncate">
-                {selectedApplicationList.length > 0
-                  ? `${selectedApplicationList.length} selected`
-                  : "Select applications…"}
+      {/* 2-Column Side-by-Side Grid: Format & Applications + Product Details */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-stretch">
+        {/* LEFT CARD: Product Format + Target Applications */}
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.03, ease: easeOut }}
+          className={`relative flex h-full flex-col overflow-visible rounded-2xl border border-[#cfe0d6] bg-white shadow-[0_2px_10px_rgba(15,44,32,0.05)] ${
+            appsDropdownOpen ? "z-30" : "z-10"
+          }`}
+        >
+          <div className="h-1.5 w-full shrink-0 rounded-t-2xl bg-gradient-to-r from-[#0f2c20] via-emerald-600 to-teal-500" />
+          <div className="flex flex-1 flex-col p-4 sm:p-5">
+            <div className="mb-4 flex items-start justify-between gap-3 border-b border-[#e8f0eb] pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-2xs">
+                  <Package className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold tracking-tight text-[#0f2c20]">
+                    Format &amp; Target Applications
+                  </h3>
+                  <p className="text-[11px] text-[#6d7f76]">
+                    Delivery system format and intended research scope
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                {currentRoute}
               </span>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[#8aa094] transition ${
-                  appsDropdownOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
+            </div>
 
-            <AnimatePresence>
-              {appsDropdownOpen && !readOnly && (
-                <motion.div
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="absolute left-0 right-0 z-40 mt-1.5 max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#d7e4dc] bg-white p-2.5 shadow-xl"
+            <div className="flex flex-1 flex-col justify-between gap-4">
+              <div className="space-y-4">
+              {/* Product Format dropdown */}
+              <div className="rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3.5">
+                <label className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1e4635]">
+                  <Droplets className="h-3.5 w-3.5 text-emerald-600" />
+                  Product Format
+                </label>
+                <select
+                  value={formatSelectValue}
+                  onChange={(e) => handleFormatDropdownChange(e.target.value)}
+                  className={selectFieldClass}
+                  disabled={readOnly}
                 >
-                  {SIMPLE_APPLICATIONS.map((app) => {
-                    const selected = selectedApplicationList.includes(app.value);
+                  <option value="">
+                    {productSelection.deliveryFormat && !formatSelectValue
+                      ? productSelection.deliveryFormat
+                      : "Select product format…"}
+                  </option>
+                  {(["Topical", "Oral", "Other"] as ProductRoute[]).map((groupRoute) => {
+                    const groupPresets = PRODUCT_FORMAT_PRESETS.filter((p) => p.route === groupRoute);
+                    if (groupPresets.length === 0) return null;
                     return (
-                      <button
-                        key={app.value}
-                        type="button"
-                        onClick={() => toggleApplicationTag(app.value)}
-                        className={`flex min-h-[2.75rem] w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition ${
-                          selected
-                            ? "bg-emerald-50 font-semibold text-emerald-950"
-                            : "text-[#33443c] hover:bg-[#f4f8f5]"
-                        }`}
-                      >
-                        <span>{app.short}</span>
-                        {selected && <Check className="h-4 w-4 text-emerald-600" />}
-                      </button>
+                      <optgroup key={groupRoute} label={groupRoute}>
+                        {groupPresets.map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.name}
+                          </option>
+                        ))}
+                      </optgroup>
                     );
                   })}
-
-                  {customApplications.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => toggleApplicationTag(tag)}
-                      className="flex min-h-[2.75rem] w-full items-center justify-between rounded-xl bg-emerald-50 px-3 py-2.5 text-left text-sm font-semibold text-emerald-950"
-                    >
-                      <span>{tag}</span>
-                      <X className="h-4 w-4 text-emerald-700" />
-                    </button>
-                  ))}
-
-                  {!showCustomApp ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomApp(true)}
-                      className="flex min-h-[2.75rem] w-full items-center rounded-xl border border-dashed border-[#c5d4cb] px-3 py-2.5 text-left text-sm font-semibold text-[#6d7f76] hover:border-emerald-400"
-                    >
-                      Other / Custom…
-                    </button>
-                  ) : (
-                    <div className="space-y-2 rounded-xl border border-[#e8f0eb] p-2.5">
-                      <input
-                        type="text"
-                        value={customAppInput}
-                        onChange={(e) => setCustomAppInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addCustomApplication();
-                          }
-                        }}
-                        placeholder="Custom application…"
-                        className="h-10 w-full rounded-xl border border-[#d5e3da] px-3 text-sm outline-none focus:border-emerald-600"
-                        autoFocus
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={addCustomApplication}
-                          className="h-9 rounded-xl bg-[#0f2c20] px-3.5 text-sm font-semibold text-white"
-                        >
-                          Add
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowCustomApp(false);
-                            setCustomAppInput("");
-                          }}
-                          className="text-sm font-semibold text-[#8aa094]"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {selectedApplicationLabels.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {selectedApplicationLabels.map((label) => (
-                  <span
-                    key={label}
-                    className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900"
-                  >
-                    {label}
-                  </span>
-                ))}
+                </select>
+                {!formatSelectValue && productSelection.deliveryFormat ? (
+                  <p className="mt-1.5 text-xs font-medium text-[#5f7468]">
+                    Current: {productSelection.deliveryFormat}
+                  </p>
+                ) : null}
               </div>
-            )}
-          </div>
-        </div>
 
-        <p className="mt-4 text-xs text-[#8aa094]">
-          Intended research applications — not established therapeutic claims.
-        </p>
-      </motion.section>
+              {/* Target Applications dropdown */}
+              <div ref={appsDropdownRef} className="relative rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1e4635]">
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                    Target Applications
+                  </label>
+                  <span className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                    {selectedApplicationList.length} selected
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() => !readOnly && setAppsDropdownOpen((o) => !o)}
+                  className={`${selectFieldClass} flex items-center justify-between gap-2 text-left ${
+                    readOnly ? "" : "cursor-pointer hover:border-emerald-400"
+                  }`}
+                >
+                  <span className="truncate font-medium text-[#0f2c20]">
+                    {selectedApplicationList.length > 0
+                      ? `${selectedApplicationList.length} application${selectedApplicationList.length === 1 ? "" : "s"} selected`
+                      : "Select applications…"}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#6d7f76] transition ${
+                      appsDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {appsDropdownOpen && !readOnly && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      className="absolute left-0 right-0 z-50 mt-1.5 max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#cfe0d6] bg-white p-2.5 shadow-2xl"
+                    >
+                      {SIMPLE_APPLICATIONS.map((app) => {
+                        const selected = selectedApplicationList.includes(app.value);
+                        return (
+                          <button
+                            key={app.value}
+                            type="button"
+                            onClick={() => toggleApplicationTag(app.value)}
+                            className={`flex min-h-[2.6rem] w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs sm:text-sm transition ${
+                              selected
+                                ? "bg-emerald-50 font-semibold text-emerald-950"
+                                : "text-[#33443c] hover:bg-[#f4f8f5]"
+                            }`}
+                          >
+                            <span>{app.short}</span>
+                            {selected && <Check className="h-4 w-4 text-emerald-600" />}
+                          </button>
+                        );
+                      })}
+
+                      {customApplications.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleApplicationTag(tag)}
+                          className="flex min-h-[2.6rem] w-full items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-left text-xs sm:text-sm font-semibold text-emerald-950"
+                        >
+                          <span>{tag}</span>
+                          <X className="h-4 w-4 text-emerald-700" />
+                        </button>
+                      ))}
+
+                      {!showCustomApp ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomApp(true)}
+                          className="flex min-h-[2.6rem] w-full items-center rounded-xl border border-dashed border-[#c5d4cb] px-3 py-2 text-left text-xs sm:text-sm font-semibold text-[#6d7f76] hover:border-emerald-400"
+                        >
+                          Other / Custom…
+                        </button>
+                      ) : (
+                        <div className="space-y-2 rounded-xl border border-[#e8f0eb] p-2.5">
+                          <input
+                            type="text"
+                            value={customAppInput}
+                            onChange={(e) => setCustomAppInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addCustomApplication();
+                              }
+                            }}
+                            placeholder="Custom application…"
+                            className="h-9 w-full rounded-xl border border-[#d5e3da] px-3 text-xs sm:text-sm outline-none focus:border-emerald-600"
+                            autoFocus
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={addCustomApplication}
+                              className="h-8 rounded-xl bg-[#0f2c20] px-3.5 text-xs font-semibold text-white"
+                            >
+                              Add
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowCustomApp(false);
+                                setCustomAppInput("");
+                              }}
+                              className="text-xs font-semibold text-[#8aa094]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {selectedApplicationLabels.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {selectedApplicationLabels.map((label, idx) => {
+                      const rawValue = selectedApplicationList[idx];
+                      return (
+                        <span
+                          key={`${label}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/90 bg-emerald-50/90 px-2.5 py-1 text-xs font-semibold text-emerald-950 shadow-2xs"
+                        >
+                          <span>{label}</span>
+                          {!readOnly && rawValue && (
+                            <button
+                              type="button"
+                              onClick={() => toggleApplicationTag(rawValue)}
+                              className="rounded-full p-0.5 text-emerald-700 hover:bg-emerald-200/60"
+                              aria-label={`Remove ${label}`}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              </div>
+
+              <div className="flex items-center gap-2 rounded-xl border border-[#e3ede7] bg-[#f4f9f6] px-3 py-2 text-[11px] font-medium text-[#52645d]">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <span>Intended research applications — not established therapeutic claims.</span>
+              </div>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* RIGHT CARD: Product Details (Category, Dosage Form, Population, Packaging) */}
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.06, ease: easeOut }}
+          className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#cfe0d6] bg-white shadow-[0_2px_10px_rgba(15,44,32,0.05)]"
+        >
+          <div className="h-1.5 w-full shrink-0 bg-gradient-to-r from-teal-600 via-emerald-600 to-[#0f2c20]" />
+          <div className="flex flex-1 flex-col p-4 sm:p-5">
+            <div className="mb-4 flex items-center gap-2.5 border-b border-[#e8f0eb] pb-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700 shadow-2xs">
+                <Layers className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold tracking-tight text-[#0f2c20]">Product Details</h3>
+                <p className="text-[11px] text-[#6d7f76]">
+                  Category, dosage form, target population, and packaging
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {/* 1. Category */}
+              <div className="rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3">
+                <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1e4635]">
+                  <Layers className="h-3.5 w-3.5 text-teal-600" />
+                  Product Category
+                </label>
+                <select
+                  value={categorySelectValue}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
+                  className={selectFieldClass}
+                  disabled={readOnly}
+                >
+                  {SIMPLE_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                {categorySelectValue === "Other / Custom" && !readOnly && (
+                  <input
+                    type="text"
+                    placeholder="Custom category..."
+                    value={customCategory}
+                    onChange={(e) => {
+                      setCustomCategory(e.target.value);
+                      handleFieldChange("productType", e.target.value || "Other / Custom");
+                    }}
+                    className={`mt-2 ${fieldClass}`}
+                  />
+                )}
+              </div>
+
+              {/* 2. Dosage Form */}
+              <div className="rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3">
+                <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1e4635]">
+                  <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
+                  Dosage Form
+                </label>
+                <select
+                  value={dosageFormSelectValue}
+                  onChange={(e) => handleDosageFormChange(e.target.value)}
+                  className={selectFieldClass}
+                  disabled={readOnly}
+                >
+                  {PRODUCT_FORMAT_PRESETS.map((df) => (
+                    <option key={df.id} value={df.dosageForm}>
+                      {df.dosageForm}
+                    </option>
+                  ))}
+                  <option value="__custom__">Other / Custom...</option>
+                </select>
+                {dosageFormSelectValue === "__custom__" && !readOnly && (
+                  <input
+                    type="text"
+                    placeholder="Custom dosage form..."
+                    value={productSelection.deliveryFormat || ""}
+                    onChange={(e) =>
+                      handleFieldChange(
+                        "deliveryFormat",
+                        e.target.value || "Custom Formulation"
+                      )
+                    }
+                    className={`mt-2 ${fieldClass}`}
+                  />
+                )}
+              </div>
+
+              {/* 3. Population */}
+              <div className="rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3">
+                <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1e4635]">
+                  <Pill className="h-3.5 w-3.5 text-teal-600" />
+                  Target Population
+                </label>
+                <select
+                  value={populationSelectValue}
+                  onChange={(e) => handlePopulationChange(e.target.value)}
+                  className={selectFieldClass}
+                  disabled={readOnly}
+                >
+                  {SIMPLE_POPULATIONS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                {populationSelectValue === "Other / Custom Population Specification" && (
+                  <input
+                    type="text"
+                    placeholder="Custom population..."
+                    disabled={readOnly}
+                    value={
+                      customPopulation ||
+                      (productSelection.intendedPopulation !== "Other / Custom Population Specification"
+                        ? productSelection.intendedPopulation
+                        : "")
+                    }
+                    onChange={(e) => {
+                      setCustomPopulation(e.target.value);
+                      handleFieldChange(
+                        "intendedPopulation",
+                        e.target.value || "Other / Custom Population Specification"
+                      );
+                    }}
+                    className={`mt-2 ${selectFieldClass}`}
+                  />
+                )}
+                <AnimatePresence>
+                  {isVulnerablePopulation && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mt-2 overflow-hidden"
+                    >
+                      <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900">
+                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        Pediatric cohorts require extra safety review.
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 4. Packaging */}
+              <div className="rounded-xl border border-[#e2ede6] bg-[#f9fcfa] p-3">
+                <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1e4635]">
+                  <Package className="h-3.5 w-3.5 text-teal-600" />
+                  Packaging &amp; Container
+                </label>
+                <select
+                  value={packagingKey}
+                  onChange={(e) => handlePackagingKeyChange(e.target.value)}
+                  className={selectFieldClass}
+                  disabled={readOnly}
+                >
+                  {SIMPLE_PACKAGING.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                {packagingKey === "other" && !readOnly && (
+                  <input
+                    type="text"
+                    placeholder="Custom packaging..."
+                    value={customPackaging}
+                    onChange={(e) => {
+                      setCustomPackaging(e.target.value);
+                      handleFieldChange(
+                        "packagingType",
+                        e.target.value || defaultCustomPackaging
+                      );
+                    }}
+                    className={`mt-2 ${fieldClass}`}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </motion.section>
+      </div>
 
       <AnimatePresence>
         {pendingPreset && !readOnly && (
@@ -766,7 +999,7 @@ export default function ProductSelectionStep2Section({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs"
+            className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs shadow-xs"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2">
@@ -798,163 +1031,6 @@ export default function ProductSelectionStep2Section({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Product Details: Category, Dosage Form, Population, Packaging */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, delay: 0.06, ease: easeOut }}
-        className="rounded-2xl border border-[#d7e4dc]/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-5"
-      >
-        <div className="mb-4">
-          <h3 className="text-sm font-bold tracking-tight text-[#0f2c20]">Product Details</h3>
-          <p className="mt-0.5 text-[11px] text-[#8aa094]">
-            Category, dosage form, population, and packaging
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {/* 1. Category */}
-          <div>
-            <label className={labelClass}>Product Category</label>
-            <select
-              value={categorySelectValue}
-              onChange={(e) => handleCategoryChange(e.target.value)}
-              className={selectFieldClass}
-              disabled={readOnly}
-            >
-              {SIMPLE_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            {categorySelectValue === "Other / Custom" && !readOnly && (
-              <input
-                type="text"
-                placeholder="Custom category..."
-                value={customCategory}
-                onChange={(e) => {
-                  setCustomCategory(e.target.value);
-                  handleFieldChange("productType", e.target.value || "Other / Custom");
-                }}
-                className={`mt-2 ${fieldClass}`}
-              />
-            )}
-          </div>
-
-          {/* 2. Dosage Form */}
-          <div>
-            <label className={labelClass}>Dosage Form</label>
-            <select
-              value={dosageFormSelectValue}
-              onChange={(e) => handleDosageFormChange(e.target.value)}
-              className={selectFieldClass}
-              disabled={readOnly}
-            >
-              {PRODUCT_FORMAT_PRESETS.map((df) => (
-                <option key={df.id} value={df.dosageForm}>
-                  {df.dosageForm}
-                </option>
-              ))}
-              <option value="__custom__">Other / Custom...</option>
-            </select>
-            {dosageFormSelectValue === "__custom__" && !readOnly && (
-              <input
-                type="text"
-                placeholder="Custom dosage form..."
-                value={productSelection.deliveryFormat || ""}
-                onChange={(e) =>
-                  handleFieldChange(
-                    "deliveryFormat",
-                    e.target.value || "Custom Formulation"
-                  )
-                }
-                className={`mt-2 ${fieldClass}`}
-              />
-            )}
-          </div>
-
-          {/* 3. Population */}
-          <div>
-            <label className={labelClass}>Target Population</label>
-            <select
-              value={populationSelectValue}
-              onChange={(e) => handlePopulationChange(e.target.value)}
-              className={selectFieldClass}
-              disabled={readOnly}
-            >
-              {SIMPLE_POPULATIONS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            {populationSelectValue === "Other / Custom Population Specification" && !readOnly && (
-              <input
-                type="text"
-                placeholder="Custom population..."
-                value={customPopulation}
-                onChange={(e) => {
-                  setCustomPopulation(e.target.value);
-                  handleFieldChange(
-                    "intendedPopulation",
-                    e.target.value || "Other / Custom Population Specification"
-                  );
-                }}
-                className={`mt-2 ${fieldClass}`}
-              />
-            )}
-            <AnimatePresence>
-              {isVulnerablePopulation && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-2 overflow-hidden"
-                >
-                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900">
-                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    Pediatric cohorts require extra safety review.
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* 4. Packaging */}
-          <div>
-            <label className={labelClass}>Packaging &amp; Container</label>
-            <select
-              value={packagingKey}
-              onChange={(e) => handlePackagingKeyChange(e.target.value)}
-              className={selectFieldClass}
-              disabled={readOnly}
-            >
-              {SIMPLE_PACKAGING.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            {packagingKey === "other" && !readOnly && (
-              <input
-                type="text"
-                placeholder="Custom packaging..."
-                value={customPackaging}
-                onChange={(e) => {
-                  setCustomPackaging(e.target.value);
-                  handleFieldChange(
-                    "packagingType",
-                    e.target.value || defaultCustomPackaging
-                  );
-                }}
-                className={`mt-2 ${fieldClass}`}
-              />
-            )}
-          </div>
-        </div>
-      </motion.section>
 
     </div>
   );

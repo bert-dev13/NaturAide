@@ -46,7 +46,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${dmSans.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${manrope.variable} ${dmSans.variable}`}>
       <body suppressHydrationWarning className="min-h-screen bg-[#faf9f5] text-[#131b17] antialiased selection:bg-[#ccfbf1] selection:text-[#0f2c20]">
         <AppNotificationProvider>{children}</AppNotificationProvider>
       </body>
