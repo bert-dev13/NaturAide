@@ -2,8 +2,23 @@
 
 import React, { useState } from "react";
 import { Globe2DIcon } from "./ProfileIcons2D";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { showToast } from "@/lib/toast";
+
+const LANGUAGE_OPTIONS = [
+  { value: "English", label: "English" },
+  { value: "Tagalog / Filipino", label: "Tagalog" },
+  { value: "Cebuano", label: "Cebuano" },
+  { value: "Ilocano", label: "Ilocano" },
+];
+
+const QUICK_TOPICS = [
+  { value: "Cough & Cold", label: "Cough & Cold" },
+  { value: "Digestive Health", label: "Digestive" },
+  { value: "Joint Comfort", label: "Joints" },
+  { value: "Sleep & Calm", label: "Sleep" },
+  { value: "Skin Healing", label: "Skin" },
+];
 
 interface ProfilePreferencesProps {
   preferredLanguage: string;
@@ -57,102 +72,124 @@ function PreferencesForm({
     }
   };
 
-  const sampleInterests = [
-    "Cough & Cold",
-    "Digestive Health",
-    "Joint Comfort",
-    "Sleep & Calm",
-    "Skin Healing",
-  ];
+  const parsedTopics = interests
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
-  const handleAddInterestTag = (tag: string) => {
-    if (!interests.toLowerCase().includes(tag.toLowerCase())) {
-      const updated = interests.trim() ? `${interests.trim()}, ${tag}` : tag;
-      setInterests(updated);
+  const isTopicSelected = (tag: string) =>
+    parsedTopics.some((t) => t.toLowerCase() === tag.toLowerCase());
+
+  const handleToggleTopic = (tag: string) => {
+    if (isTopicSelected(tag)) {
+      const remaining = parsedTopics.filter((t) => t.toLowerCase() !== tag.toLowerCase());
+      setInterests(remaining.join(", "));
+    } else {
+      const updated = [...parsedTopics, tag];
+      setInterests(updated.join(", "));
     }
   };
 
+  const hasChanges = lang !== initialLang || interests.trim() !== initialInterests.trim();
+
   return (
-    <div className="bg-white rounded-3xl border border-[#dde6df] shadow-2xs overflow-hidden">
+    <form
+      onSubmit={handleSubmit}
+      className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden"
+    >
       {/* Header */}
-      <div className="p-5 sm:p-6 flex items-center justify-between border-b border-[#f0f4f1] bg-gradient-to-r from-blue-50/40 via-white to-transparent">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-800 shadow-2xs">
-            <Globe2DIcon size={22} />
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b border-[#eef3ef] bg-gradient-to-r from-sky-50/40 via-white to-transparent">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-sky-50 border border-sky-200/70 flex items-center justify-center text-sky-800 shrink-0">
+            <Globe2DIcon size={17} />
           </div>
-          <div>
-            <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#0f2c20]">
-              Preferences & Topics
-            </h3>
-            <p className="text-xs text-[#52796f]">
-              Customize your language and health focus areas
-            </p>
-          </div>
+          <h3 className="font-heading font-black text-sm sm:text-[15px] text-[#0f2c20] tracking-tight truncate">
+            Preferences
+          </h3>
         </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0 active:scale-97 ${
+            hasChanges
+              ? "bg-[#0f2c20] hover:bg-[#1e5c44] text-white shadow-2xs"
+              : "bg-[#f3f6f4] hover:bg-[#e7eee9] text-[#2c4e3f] border border-[#dde6df]"
+          }`}
+        >
+          {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          <span>Save</span>
+        </button>
       </div>
 
       {/* Body */}
-      <div className="p-5 sm:p-6 space-y-4">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-              Preferred Language
-            </label>
-            <select
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium text-[#0f2c20] cursor-pointer"
-            >
-              <option value="English">English</option>
-              <option value="Tagalog / Filipino">Tagalog / Filipino</option>
-              <option value="Cebuano">Cebuano</option>
-              <option value="Ilocano">Ilocano</option>
-            </select>
-            <p className="text-[11px] text-[#719184] mt-1">
-              Used for herbal guide titles and AI guidance responses.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-              Wellness Concerns of Interest
-            </label>
-            <input
-              type="text"
-              value={interests}
-              onChange={(e) => setInterests(e.target.value)}
-              placeholder="e.g. Cough relief, digestion, sleep"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium text-[#0f2c20]"
-            />
-
-            {/* Quick Suggestions */}
-            <div className="flex items-center gap-1.5 flex-wrap mt-2">
-              <span className="text-[10px] font-bold text-[#8b9e95] uppercase">Quick add:</span>
-              {sampleInterests.map((item) => (
+      <div className="p-4 sm:p-5 space-y-4">
+        {/* Language Segmented Pills */}
+        <div>
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82] mb-2">
+            Language
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {LANGUAGE_OPTIONS.map((opt) => {
+              const active = lang === opt.value;
+              return (
                 <button
-                  key={item}
+                  key={opt.value}
                   type="button"
-                  onClick={() => handleAddInterestTag(item)}
-                  className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#f0f4f1] hover:bg-emerald-100 text-[#2c4e3f] transition-colors cursor-pointer"
+                  onClick={() => setLang(opt.value)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0f2c20] text-white border-[#0f2c20] shadow-2xs"
+                      : "bg-[#f8faf8] hover:bg-white text-[#2c4e3f] border-[#e5ede7] hover:border-emerald-300"
+                  }`}
                 >
-                  + {item}
+                  {opt.label}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="pt-1">
-            <button
-              type="submit"
-              disabled={saving}
-              className="py-2.5 px-5 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all"
-            >
-              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Save Preferences</span>
-            </button>
+        {/* Wellness Topics */}
+        <div>
+          <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82] mb-1.5">
+            Wellness Topics
+          </label>
+          <input
+            type="text"
+            value={interests}
+            onChange={(e) => setInterests(e.target.value)}
+            placeholder="Add topics (e.g. Cough relief, sleep)"
+            className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-[#f8faf8] focus:bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20] transition-colors"
+          />
+
+          {/* Interactive Toggle Chips */}
+          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+            {QUICK_TOPICS.map((item) => {
+              const selected = isTopicSelected(item.value);
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => handleToggleTopic(item.value)}
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
+                    selected
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                      : "bg-white hover:bg-[#f3f7f4] border-[#e2ebe5] text-[#52796f]"
+                  }`}
+                >
+                  {selected ? (
+                    <Check className="w-3 h-3 text-emerald-700" />
+                  ) : (
+                    <span>+</span>
+                  )}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
-        </form>
+        </div>
       </div>
-    </div>
+    </form>
   );
 }

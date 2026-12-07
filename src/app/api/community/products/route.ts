@@ -31,11 +31,12 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.trim();
 
     let query = `
-      SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.productType, hp.dosageForm,
+      SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.productType, hp.productClassification, hp.dosageForm, hp.dosageStrength,
              hp.imageUrl, hp.image_path, hp.image_type, hp.original_image_url, hp.image_source, hp.image_source_url,
              hp.image_verified, hp.image_verified_at,
-             prr.registrationNumber, prr.registrationStatus, prr.regulatoryAgency,
-             (SELECT GROUP_CONCAT(pi.ingredientName SEPARATOR ', ') FROM product_ingredients pi WHERE pi.productId = hp.id) as ingredientsList
+             prr.registrationNumber, prr.registrationStatus, prr.regulatoryAgency, prr.verification_status,
+             (SELECT GROUP_CONCAT(pi.ingredientName SEPARATOR ', ') FROM product_ingredients pi WHERE pi.productId = hp.id) as ingredientsList,
+             (SELECT GROUP_CONCAT(p.commonName SEPARATOR ', ') FROM product_plants pp2 JOIN plants p ON p.id = pp2.plantId WHERE pp2.productId = hp.id) as linkedPlantsList
       FROM herbal_products hp
       LEFT JOIN product_regulatory_records prr ON prr.productId = hp.id
     `;

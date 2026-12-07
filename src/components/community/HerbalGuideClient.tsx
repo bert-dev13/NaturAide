@@ -23,6 +23,12 @@ export interface HerbalPlantItem {
   refCount: number;
 }
 
+export interface HerbalProductLinkedPlant {
+  id: string;
+  slug: string;
+  commonName: string;
+}
+
 export interface HerbalProductItem {
   id: string | number;
   slug: string;
@@ -30,15 +36,19 @@ export interface HerbalProductItem {
   brandName?: string | null;
   manufacturer?: string | null;
   dosageForm?: string | null;
+  dosageStrength?: string | null;
   productClassification?: string | null;
   productType?: string | null;
+  registrationNumber?: string | null;
   registrationStatus?: string | null;
+  verificationStatus?: "VERIFIED" | "NEEDS_REVERIFICATION" | "UNVERIFIED" | null;
   image_path?: string | null;
   imageUrl?: string | null;
   image_type?: "AUTHENTIC_PRODUCT" | "AI_REPRESENTATIVE" | "PLACEHOLDER" | null;
   image_verified?: boolean | number | null;
   mainPlantName?: string | null;
   mainPlantSlug?: string | null;
+  linkedPlants?: HerbalProductLinkedPlant[];
 }
 
 interface HerbalGuideClientProps {

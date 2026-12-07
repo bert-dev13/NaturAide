@@ -44,115 +44,108 @@ export default function AccountSecurityCard({
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-[#dde6df] shadow-2xs overflow-hidden">
-      {/* Header / Expand Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full p-5 sm:p-6 flex items-center justify-between text-left hover:bg-[#faf9f5] transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-800 shadow-2xs">
-            <Lock2DIcon size={22} />
-          </div>
-          <div>
-            <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#0f2c20]">
+    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden divide-y divide-[#eef3ef]">
+      {/* Password Row */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#f8faf8] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-800 shrink-0">
+              <Lock2DIcon size={17} />
+            </div>
+            <h3 className="font-heading font-black text-sm sm:text-[15px] text-[#0f2c20] tracking-tight truncate">
               Account Security
             </h3>
-            <p className="text-xs text-[#52796f]">
-              Update password and sign in credentials
-            </p>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-emerald-800 hidden sm:inline-block">
-            {isOpen ? "Close" : "Change Password"}
-          </span>
-          {isOpen ? (
-            <ChevronUp className="w-5 h-5 text-[#78997f]" />
-          ) : (
-            <ChevronDown className="w-5 h-5 text-[#78997f]" />
-          )}
-        </div>
-      </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="px-2.5 py-1 rounded-xl bg-[#f3f6f4] text-[#2c4e3f] text-[11px] font-bold">
+              {isOpen ? "Close" : "Password"}
+            </span>
+            {isOpen ? (
+              <ChevronUp className="w-4 h-4 text-[#78997f]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#78997f]" />
+            )}
+          </div>
+        </button>
 
-      {/* Expanded Form */}
-      {isOpen && (
-        <div className="p-5 sm:p-6 border-t border-[#f0f4f1] bg-[#faf9f5]/70 space-y-4">
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-                Current Password <span className="text-emerald-700">*</span>
-              </label>
-              <input
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter your current password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        {/* Expanded Form */}
+        {isOpen && (
+          <div className="px-4 sm:px-5 py-4 border-t border-[#eef3ef] bg-[#f8faf8]">
+            <form onSubmit={handleSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-                  New Password <span className="text-emerald-700">*</span>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
+                  Current Password
                 </label>
                 <input
                   type="password"
                   required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 6 characters"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Current password"
+                  className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-                  Confirm Password <span className="text-emerald-700">*</span>
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-type new password"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium"
-                />
-              </div>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min. 6 characters"
+                    className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                  />
+                </div>
 
-            <div className="pt-1">
-              <button
-                type="submit"
-                disabled={changing}
-                className="py-2.5 px-5 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all"
-              >
-                {changing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Update Password</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
+                    Confirm
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm password"
+                    className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={changing}
+                  className="py-2 px-4 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98 transition-all"
+                >
+                  {changing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Update Password</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
 
       {/* Sign Out Row */}
-      <div className="p-4 sm:p-5 border-t border-[#f0f4f1] bg-[#faf8f5] flex items-center justify-between">
-        <div>
-          <span className="font-heading font-extrabold text-sm text-[#0f2c20] block">
-            Session & Access
-          </span>
-          <span className="text-xs text-[#719184]">
-            Sign out of your active account on this device
-          </span>
-        </div>
+      <div className="px-4 sm:px-5 py-3.5 bg-[#faf9f7] flex items-center justify-between gap-3">
+        <span className="font-heading font-extrabold text-sm text-[#0f2c20]">
+          Session
+        </span>
 
-        <LogoutButton className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer shadow-2xs active:scale-95" />
+        <LogoutButton className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors cursor-pointer shadow-2xs active:scale-95" />
       </div>
-    </div>
+    </section>
   );
 }
 

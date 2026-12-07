@@ -31,55 +31,56 @@ export default function ProfileSafetyCard({ screening }: ProfileSafetyCardProps)
       : "/community/screening";
 
   return (
-    <div className="bg-white rounded-3xl border border-[#dde6df] shadow-2xs overflow-hidden">
+    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden">
       {/* Header */}
-      <div className="p-5 sm:p-6 flex items-center justify-between border-b border-[#f0f4f1] bg-gradient-to-r from-teal-50/50 via-white to-transparent">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-800 shadow-2xs">
-            <LeafShield2DIcon size={22} />
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b border-[#eef3ef] bg-gradient-to-r from-teal-50/40 via-white to-transparent">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200/70 flex items-center justify-center text-teal-800 shrink-0">
+            <LeafShield2DIcon size={17} />
           </div>
-          <div>
-            <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#0f2c20]">
-              Health Safety Screening
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="font-heading font-black text-sm sm:text-[15px] text-[#0f2c20] tracking-tight truncate">
+              Health Screening
             </h3>
-            <p className="text-xs text-[#52796f]">
-              Personalized herb-drug interaction & health profile check
-            </p>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#f5f8f6] border border-[#e5ede7] text-[10px] font-bold text-[#6f8f82] shrink-0">
+              <Lock className="w-2.5 h-2.5" />
+              Private
+            </span>
           </div>
         </div>
 
         <Link
           href={targetHref}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold border border-teal-200 transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-extrabold border border-teal-200/80 transition-colors shrink-0"
         >
-          <span>{screening ? "Update" : "Take"}</span>
+          <span>{screening ? "Update" : "Start"}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
       {/* Content */}
-      <div className="p-5 sm:p-6 space-y-4">
+      <div className="p-4 sm:p-5">
         {screening ? (
           <div
-            className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
+            className={`px-3.5 py-3 rounded-2xl border flex items-center justify-between gap-3 ${
               severity === "severe"
                 ? "bg-rose-50/70 border-rose-200 text-rose-950"
                 : severity === "moderate"
                 ? "bg-amber-50/70 border-amber-200 text-amber-950"
-                : "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+                : "bg-emerald-50/60 border-emerald-200/80 text-emerald-950"
             }`}
           >
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="shrink-0">
                 {severity === "severe" ? (
-                  <AlertTriangle className="w-5 h-5 text-rose-600 animate-pulse" />
+                  <AlertTriangle className="w-4.5 h-4.5 text-rose-600 animate-pulse" />
                 ) : severity === "moderate" ? (
-                  <AlertCircle className="w-5 h-5 text-amber-700" />
+                  <AlertCircle className="w-4.5 h-4.5 text-amber-700" />
                 ) : (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                  <CheckCircle2 className="w-4.5 h-4.5 text-emerald-700" />
                 )}
               </div>
-              <div className="space-y-0.5">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
                     {meta?.title || "Screening Evaluated"}
@@ -90,57 +91,44 @@ export default function ProfileSafetyCard({ screening }: ProfileSafetyCardProps)
                         ? "bg-rose-200 text-rose-900"
                         : severity === "moderate"
                         ? "bg-amber-200 text-amber-900"
-                        : "bg-emerald-200 text-emerald-900"
+                        : "bg-emerald-200/90 text-emerald-900"
                     }`}
                   >
                     {severity === "severe" ? "High Alert" : severity === "moderate" ? "Caution" : "Cleared"}
                   </span>
                 </div>
-                <p className="text-xs text-[#52796f] leading-relaxed">
-                  {meta?.description || "Your health profile is actively checking for herbal contraindications."}
+                <p className="text-xs text-[#52796f] truncate sm:whitespace-normal mt-0.5">
+                  {meta?.description || "Active herb-medication interaction check."}
                 </p>
               </div>
             </div>
 
-            <Link
-              href={targetHref}
-              className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white hover:bg-[#faf9f5] border border-[#dde6df] text-[#0f2c20] shadow-2xs transition-colors"
-            >
-              {screening.evaluationResult === "PROFESSIONAL_GUIDANCE_REQUIRED"
-                ? "View Guidance"
-                : "Review Answers"}
-            </Link>
+            {screening.evaluationResult === "PROFESSIONAL_GUIDANCE_REQUIRED" && (
+              <Link
+                href={targetHref}
+                className="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white hover:bg-[#faf9f5] border border-rose-200 text-rose-900 shadow-2xs transition-colors"
+              >
+                Guidance
+              </Link>
+            )}
           </div>
         ) : (
-          <div className="p-4 rounded-2xl bg-[#faf9f5] border border-[#dde6df] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <ShieldAlert2DIcon size={22} className="shrink-0" />
-              <div>
-                <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
-                  Initial Screening Not Completed
-                </h4>
-                <p className="text-xs text-[#52796f]">
-                  Complete our 2-minute safety check to unlock personalized herbal precautions.
-                </p>
-              </div>
+          <div className="px-3.5 py-3 rounded-2xl bg-[#f8faf8] border border-[#e8efe9] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldAlert2DIcon size={19} className="shrink-0" />
+              <p className="font-heading font-bold text-xs sm:text-sm text-[#0f2c20] truncate">
+                Screening not completed
+              </p>
             </div>
             <Link
               href="/community/screening"
-              className="shrink-0 px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0f2c20] hover:bg-[#1e5c44] text-white shadow-2xs transition-colors text-center"
+              className="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#0f2c20] hover:bg-[#1e5c44] text-white transition-colors"
             >
-              Begin Screening
+              Begin
             </Link>
           </div>
         )}
-
-        {/* Privacy Note */}
-        <div className="flex items-center gap-2 text-[11px] text-[#719184] bg-[#faf8f5] px-3.5 py-2.5 rounded-xl border border-[#ece7dc]">
-          <Lock className="w-3.5 h-3.5 text-[#52796f] shrink-0" />
-          <span>
-            Your responses are private and used solely to alert you to adverse plant-medication interactions.
-          </span>
-        </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -54,37 +54,32 @@ export default function PersonalInformationCard({
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-[#dde6df] shadow-2xs overflow-hidden transition-all duration-200">
+    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden transition-all duration-200">
       {/* Header */}
-      <div className="p-5 sm:p-6 flex items-center justify-between border-b border-[#f0f4f1] bg-gradient-to-r from-emerald-50/50 via-white to-transparent">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-800 shadow-2xs">
-            <UserCard2DIcon size={22} />
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b border-[#eef3ef] bg-gradient-to-r from-emerald-50/40 via-white to-transparent">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-800 shrink-0">
+            <UserCard2DIcon size={17} />
           </div>
-          <div>
-            <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#0f2c20]">
-              Personal Information
-            </h3>
-            <p className="text-xs text-[#52796f]">
-              Your contact details and community profile identity
-            </p>
-          </div>
+          <h3 className="font-heading font-black text-sm sm:text-[15px] text-[#0f2c20] tracking-tight truncate">
+            Personal Info
+          </h3>
         </div>
 
         {!isEditing ? (
           <button
             type="button"
             onClick={handleStartEdit}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-extrabold border border-emerald-200/80 transition-colors cursor-pointer shrink-0"
           >
-            <EditPencil2DIcon size={14} />
+            <EditPencil2DIcon size={13} />
             <span>Edit</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={handleCancel}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#f4f7f5] hover:bg-[#eaeaea] text-[#52796f] text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#f3f6f4] hover:bg-[#e7eee9] text-[#52796f] text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
             <span>Cancel</span>
@@ -93,58 +88,58 @@ export default function PersonalInformationCard({
       </div>
 
       {/* Body */}
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         {!isEditing ? (
           /* View Mode */
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#719184] mb-0.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="px-3.5 py-2.5 rounded-2xl bg-[#f8faf8] border border-[#edf2ee]">
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82]">
                 First Name
               </span>
-              <p className="font-heading font-extrabold text-sm sm:text-base text-[#0f2c20]">
-                {firstName || <span className="text-[#a0b5a8] font-normal italic">Not provided</span>}
+              <p className="font-heading font-bold text-sm text-[#0f2c20] truncate mt-0.5">
+                {firstName || <span className="text-[#9eb3a8] font-normal">—</span>}
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#719184] mb-0.5">
+            <div className="px-3.5 py-2.5 rounded-2xl bg-[#f8faf8] border border-[#edf2ee]">
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82]">
                 Last Name
               </span>
-              <p className="font-heading font-extrabold text-sm sm:text-base text-[#0f2c20]">
-                {lastName || <span className="text-[#a0b5a8] font-normal italic">Not provided</span>}
+              <p className="font-heading font-bold text-sm text-[#0f2c20] truncate mt-0.5">
+                {lastName || <span className="text-[#9eb3a8] font-normal">—</span>}
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-              <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#719184]">
-                  Email Address
+            <div className="col-span-2 sm:col-span-1 px-3.5 py-2.5 rounded-2xl bg-[#f8faf8] border border-[#edf2ee]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82]">
+                  Email
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#8b9e95]">
-                  <Lock className="w-3 h-3" />
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white border border-[#e3ece6] text-[9px] font-bold text-[#6f8f82]">
+                  <Lock className="w-2.5 h-2.5" />
                   Primary
                 </span>
               </div>
-              <p className="font-medium text-sm text-[#0f2c20] truncate">
+              <p className="font-semibold text-xs sm:text-sm text-[#0f2c20] truncate mt-0.5">
                 {email || "—"}
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#719184] mb-0.5">
-                Phone Number
+            <div className="col-span-2 sm:col-span-1 px-3.5 py-2.5 rounded-2xl bg-[#f8faf8] border border-[#edf2ee]">
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82]">
+                Phone
               </span>
-              <p className="font-medium text-sm text-[#0f2c20]">
-                {phone || <span className="text-[#a0b5a8] font-normal italic">No phone attached</span>}
+              <p className="font-semibold text-xs sm:text-sm text-[#0f2c20] truncate mt-0.5">
+                {phone || <span className="text-[#9eb3a8] font-normal">Not set</span>}
               </p>
             </div>
           </div>
         ) : (
           /* Edit Mode */
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
                   First Name <span className="text-emerald-700">*</span>
                 </label>
                 <input
@@ -152,13 +147,13 @@ export default function PersonalInformationCard({
                   required
                   value={formFirstName}
                   onChange={(e) => setFormFirstName(e.target.value)}
-                  placeholder="e.g. Maria"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium text-[#0f2c20]"
+                  placeholder="First name"
+                  className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
                   Last Name <span className="text-emerald-700">*</span>
                 </label>
                 <input
@@ -167,47 +162,44 @@ export default function PersonalInformationCard({
                   value={formLastName}
                   onChange={(e) => setFormLastName(e.target.value)}
                   placeholder="Last name"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium text-[#0f2c20]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0f2c20] mb-1.5">
-                Phone Number
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#52796f] mb-1">
+                Phone
               </label>
               <input
                 type="text"
                 value={formPhone}
                 onChange={(e) => setFormPhone(e.target.value)}
-                placeholder="e.g. 0917-123-4567"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400 font-medium text-[#0f2c20]"
+                placeholder="0917-123-4567"
+                className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
               />
-              <p className="text-[11px] text-[#719184] mt-1">
-                Used for account verification and security updates.
-              </p>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 py-3 px-4 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all"
-              >
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>Save Changes</span>
-              </button>
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleCancel}
-                className="py-3 px-5 rounded-xl bg-[#f0f4f1] hover:bg-[#e4ece6] text-[#2c4e3f] text-sm font-bold cursor-pointer transition-colors"
+                className="py-2 px-4 rounded-xl bg-[#f0f4f1] hover:bg-[#e4ece6] text-[#2c4e3f] text-xs font-bold cursor-pointer transition-colors"
               >
                 Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="py-2 px-5 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98 transition-all"
+              >
+                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Save</span>
               </button>
             </div>
           </form>
         )}
       </div>
-    </div>
+    </section>
   );
 }

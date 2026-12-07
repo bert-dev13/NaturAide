@@ -9,42 +9,37 @@ export default function SafetyGuidelinesCard() {
   const [openAbout, setOpenAbout] = useState(false);
 
   return (
-    <div className="bg-white rounded-3xl border border-[#dde6df] shadow-2xs overflow-hidden divide-y divide-[#f0f4f1]">
-      {/* 1. Help & Safety Notice */}
+    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden divide-y divide-[#eef3ef]">
+      {/* 1. Safety Guidelines */}
       <div>
         <button
           type="button"
           onClick={() => setOpenSafety((prev) => !prev)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between hover:bg-[#faf9f5] transition-colors cursor-pointer text-left"
+          aria-expanded={openSafety}
+          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#f8faf8] transition-colors cursor-pointer text-left"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-800 shrink-0">
-              <ShieldAlert2DIcon size={20} />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-800 shrink-0">
+              <ShieldAlert2DIcon size={17} />
             </div>
-            <div>
-              <h4 className="font-heading font-extrabold text-sm sm:text-base text-[#0f2c20]">
-                Help & Safety Guidelines
-              </h4>
-              <p className="text-xs text-[#52796f]">
-                Safe use of traditional remedies & clinical disclaimers
-              </p>
-            </div>
+            <h4 className="font-heading font-extrabold text-sm text-[#0f2c20] truncate">
+              Safety Guidelines
+            </h4>
           </div>
           {openSafety ? (
-            <ChevronUp className="w-5 h-5 text-[#78997f]" />
+            <ChevronUp className="w-4 h-4 text-[#78997f] shrink-0" />
           ) : (
-            <ChevronDown className="w-5 h-5 text-[#78997f]" />
+            <ChevronDown className="w-4 h-4 text-[#78997f] shrink-0" />
           )}
         </button>
 
         {openSafety && (
-          <div className="p-5 bg-amber-50/50 border-t border-amber-100/70 space-y-2.5 text-xs sm:text-sm text-amber-950 leading-relaxed">
-            <p className="font-bold text-[#0f2c20]">Important Community Health Notice:</p>
+          <div className="px-4 sm:px-5 py-3.5 bg-amber-50/45 border-t border-amber-100/80 space-y-2 text-xs text-amber-950 leading-relaxed">
             <p>
-              NaturAide compiles educational summaries of documented Philippine traditional plants and scientific evaluations. It is not intended to diagnose, treat, cure, or prevent any medical condition.
+              NaturAide provides educational summaries of documented Philippine medicinal plants and is not intended to diagnose, treat, cure, or prevent any medical condition.
             </p>
             <p>
-              Always consult your physician, licensed herbalist, or pharmacist prior to initiating any herbal therapy, especially if you take daily prescription medications or have existing chronic conditions.
+              Consult a physician, licensed herbalist, or pharmacist before starting any herbal remedy—especially if you take prescription medications or have chronic conditions.
             </p>
           </div>
         )}
@@ -55,63 +50,51 @@ export default function SafetyGuidelinesCard() {
         <button
           type="button"
           onClick={() => setOpenAbout((prev) => !prev)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between hover:bg-[#faf9f5] transition-colors cursor-pointer text-left"
+          aria-expanded={openAbout}
+          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#f8faf8] transition-colors cursor-pointer text-left"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-800 shrink-0">
-              <Info className="w-5 h-5 text-emerald-700" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-800 shrink-0">
+              <Info className="w-4 h-4 text-emerald-700" />
             </div>
-            <div>
-              <h4 className="font-heading font-extrabold text-sm sm:text-base text-[#0f2c20]">
-                About NaturAide
-              </h4>
-              <p className="text-xs text-[#52796f]">
-                Version 2.0 &bull; Philippine herbal heritage & science
-              </p>
-            </div>
+            <h4 className="font-heading font-extrabold text-sm text-[#0f2c20] truncate">
+              About NaturAide
+            </h4>
           </div>
-          {openAbout ? (
-            <ChevronUp className="w-5 h-5 text-[#78997f]" />
-          ) : (
-            <ChevronDown className="w-5 h-5 text-[#78997f]" />
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-900 font-bold text-[10px]">
+              v2.0
+            </span>
+            {openAbout ? (
+              <ChevronUp className="w-4 h-4 text-[#78997f]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#78997f]" />
+            )}
+          </div>
         </button>
 
         {openAbout && (
-          <div className="p-5 bg-[#faf9f5] border-t border-[#f0f4f1] space-y-2 text-xs sm:text-sm text-[#3d4a45] leading-relaxed">
-            <p>
-              NaturAide connects Philippine traditional healing heritage with rigorous phytochemical and computational research, providing safe and accessible herbal guidance to every Filipino community.
-            </p>
-            <div className="pt-2 flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-100/80 text-emerald-900 font-bold text-[11px]">
-                Platform Version 2.0
-              </span>
-              <span className="text-xs text-[#719184]">Philippine Herbal Garden</span>
-            </div>
+          <div className="px-4 sm:px-5 py-3.5 bg-[#f8faf8] border-t border-[#eef3ef] text-xs text-[#3d4a45] leading-relaxed">
+            NaturAide bridges Philippine traditional herbal heritage with phytochemical and computational research to offer safe, accessible community guidance.
           </div>
         )}
       </div>
 
-      {/* 3. Privacy & Terms Row */}
-      <div className="p-4 sm:p-5 flex items-center justify-between text-[#0f2c20]">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
-            <FileText className="w-5 h-5 text-slate-600" />
+      {/* 3. Data Privacy */}
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-[#0f2c20]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700 shrink-0">
+            <FileText className="w-4 h-4 text-slate-600" />
           </div>
-          <div>
-            <h4 className="font-heading font-extrabold text-sm sm:text-base text-[#0f2c20]">
-              Privacy & Protected Data
-            </h4>
-            <p className="text-xs text-[#52796f]">
-              Your health preferences are confidential and never sold
-            </p>
-          </div>
+          <h4 className="font-heading font-extrabold text-sm text-[#0f2c20] truncate">
+            Data Privacy
+          </h4>
         </div>
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-extrabold shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
           <span>Protected</span>
         </span>
       </div>
-    </div>
+    </section>
   );
 }

@@ -72,26 +72,50 @@ export default async function HerbalGuidePage({
     };
   });
 
-  // 2. Query published commercial herbal products from MySQL with registration status
+  // 2. Query published commercial herbal products from MySQL with registration status & all linked plants
   let products: HerbalProductItem[] = [];
   try {
     const [productRows]: any = await pool.query(`
-      SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.dosageForm,
+      SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.dosageForm, hp.dosageStrength,
              hp.productClassification, hp.productType, hp.image_path, hp.imageUrl,
              hp.image_type, hp.image_verified,
-             prr.registrationStatus,
-             (SELECT p.commonName FROM product_plants pp JOIN plants p ON p.id = pp.plantId WHERE pp.productId = hp.id LIMIT 1) as mainPlantName,
-             (SELECT p.slug FROM product_plants pp JOIN plants p ON p.id = pp.plantId WHERE pp.productId = hp.id LIMIT 1) as mainPlantSlug
+             prr.registrationNumber, prr.registrationStatus, prr.verification_status
       FROM herbal_products hp
       LEFT JOIN product_regulatory_records prr ON prr.productId = hp.id
-      WHERE hp.isPublished = 1
+      WHERE hp.isPublished = 1 AND hp.publicationStatus IN ('VERIFIED', 'PUBLISHED')
       ORDER BY hp.name ASC
     `);
+
+    const [plantLinkRows]: any = await pool.query(`
+      SELECT pp.productId, p.id, p.slug, p.commonName
+      FROM product_plants pp
+      JOIN plants p ON p.id = pp.plantId
+      ORDER BY CASE WHEN pp.relationshipType = 'PRIMARY_ACTIVE_INGREDIENT' THEN 0 ELSE 1 END, p.commonName ASC
+    `);
+
+    const plantsByProduct = new Map<string, Array<{ id: string; slug: string; commonName: string }>>();
+    for (const row of plantLinkRows || []) {
+      const key = String(row.productId);
+      if (!plantsByProduct.has(key)) plantsByProduct.set(key, []);
+      const list = plantsByProduct.get(key)!;
+      if (!list.some((p) => p.id === row.id)) {
+        list.push({ id: row.id, slug: row.slug, commonName: row.commonName });
+      }
+    }
 
     products = (productRows || []).map((prod: any) => {
       const rawSrc = prod.image_path || prod.imageUrl;
       const imageKind = getProductImageKind(rawSrc, prod.image_verified, prod.image_type);
       const resolvedImg = resolveProductImage(rawSrc, prod.image_verified, imageKind);
+      const linkedPlants = plantsByProduct.get(String(prod.id)) || [];
+      const rawVer = String(prod.verification_status || "UNVERIFIED").toUpperCase();
+      const verificationStatus: "VERIFIED" | "NEEDS_REVERIFICATION" | "UNVERIFIED" =
+        rawVer === "VERIFIED" && prod.registrationNumber
+          ? "VERIFIED"
+          : rawVer === "NEEDS_REVERIFICATION"
+          ? "NEEDS_REVERIFICATION"
+          : "UNVERIFIED";
+
       return {
         id: prod.id,
         slug: prod.slug,
@@ -99,15 +123,19 @@ export default async function HerbalGuidePage({
         brandName: prod.brandName,
         manufacturer: prod.manufacturer,
         dosageForm: prod.dosageForm,
+        dosageStrength: prod.dosageStrength || null,
         productClassification: prod.productClassification,
         productType: prod.productType,
-        registrationStatus: prod.registrationStatus || "Active",
+        registrationNumber: prod.registrationNumber || null,
+        registrationStatus: prod.registrationStatus || "Unverified",
+        verificationStatus,
         image_path: resolvedImg,
         imageUrl: resolvedImg,
         image_type: imageKind,
         image_verified: imageKind === "AUTHENTIC_PRODUCT",
-        mainPlantName: prod.mainPlantName,
-        mainPlantSlug: prod.mainPlantSlug,
+        mainPlantName: linkedPlants[0]?.commonName || null,
+        mainPlantSlug: linkedPlants[0]?.slug || null,
+        linkedPlants,
       };
     });
   } catch (err) {
