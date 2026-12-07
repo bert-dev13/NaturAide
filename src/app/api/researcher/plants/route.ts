@@ -9,7 +9,7 @@ import {
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session || (session.role !== "RESEARCHER" && session.role !== "REVIEWER")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

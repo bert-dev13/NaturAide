@@ -17,6 +17,8 @@ export interface HerbalPlantItem {
   local_names?: string;
   is_pitahc?: boolean;
   imageUrl?: string | null;
+  documented_uses?: string | null;
+  traditionalUses?: string | null;
   prepCount: number;
   refCount: number;
 }
@@ -32,7 +34,8 @@ export interface HerbalProductItem {
   productType?: string | null;
   registrationStatus?: string | null;
   image_path?: string | null;
-  image_type?: "AUTHENTIC_PRODUCT" | "AI_REPRESENTATIVE" | null;
+  imageUrl?: string | null;
+  image_type?: "AUTHENTIC_PRODUCT" | "AI_REPRESENTATIVE" | "PLACEHOLDER" | null;
   image_verified?: boolean | number | null;
   mainPlantName?: string | null;
   mainPlantSlug?: string | null;
@@ -43,6 +46,7 @@ interface HerbalGuideClientProps {
   products: HerbalProductItem[];
   initialTab?: "plants" | "products";
   initialQuery?: string;
+  initialCategory?: string;
 }
 
 export default function HerbalGuideClient({
@@ -50,6 +54,7 @@ export default function HerbalGuideClient({
   products,
   initialTab = "plants",
   initialQuery = "",
+  initialCategory = "all",
 }: HerbalGuideClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -141,6 +146,7 @@ export default function HerbalGuideClient({
       {activeTab === "plants" && (
         <PlantsDirectoryView
           plants={plants}
+          initialCategory={initialCategory}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           showHero={false}

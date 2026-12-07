@@ -9,6 +9,8 @@ interface SavedItemPreview {
   id: number | string;
   imageUrl?: string;
   image_path?: string;
+  image_type?: string;
+  image_verified?: boolean | number;
   commonName?: string;
   name?: string;
 }
@@ -30,13 +32,21 @@ export default function ContinueExploring({
   }
 
   // Combine up to 3 thumbnails
-  const previewItems: { id: string | number; img: string; name: string }[] = [];
+  const previewItems: {
+    id: string | number;
+    kind: "plant" | "product";
+    img: string;
+    name: string;
+    isVerified?: boolean | number;
+    imageType?: string;
+  }[] = [];
 
   for (const plant of savedPlants) {
     if (previewItems.length >= 3) break;
     if (plant.imageUrl) {
       previewItems.push({
         id: `plant-${plant.id}`,
+        kind: "plant",
         img: plant.imageUrl,
         name: plant.commonName || "Plant",
       });
@@ -49,8 +59,11 @@ export default function ContinueExploring({
     if (src) {
       previewItems.push({
         id: `prod-${prod.id}`,
+        kind: "product",
         img: src,
         name: prod.name || "Product",
+        isVerified: prod.image_verified,
+        imageType: prod.image_type,
       });
     }
   }
@@ -83,11 +96,13 @@ export default function ContinueExploring({
                   title={item.name}
                 >
                   <RecordImage
-                    kind="plant"
+                    kind={item.kind}
                     src={item.img}
+                    isVerified={item.isVerified}
+                    imageType={item.imageType}
                     alt={item.name}
                     sizes="32px"
-                    className="object-cover w-full h-full"
+                    className={item.kind === "product" ? "object-contain p-0.5 w-full h-full" : "object-cover w-full h-full"}
                   />
                 </div>
               ))}

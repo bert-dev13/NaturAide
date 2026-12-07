@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import pool from "@/lib/db";
 import { getLatestUserScreening } from "@/lib/safety-server";
+import { getProductImageKind, resolvePlantImage, resolveProductImage } from "@/lib/record-images";
 import PlantDetailSections from "@/components/community/PlantDetailSections";
 
 export const instant = false;
@@ -32,13 +33,13 @@ export default async function PlantDetailPage({
 
   // Query plant from MySQL including official PITAHC metadata
   const [plantRows]: any = await pool.query(
-    `SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl,
+    `SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl, p.local_image_path,
       p.image_attribution AS imageAttribution, p.preparation, p.safetyNote,
       p.botanical_synonyms, p.local_names, p.plant_parts_used,
       p.source_organization, p.source_url, p.source_verified, p.source_verified_at, p.is_pitahc,
       EXISTS(SELECT 1 FROM saved_plants sp WHERE sp.userId = ? AND sp.plantId = p.id) as isSaved
      FROM plants p
-     WHERE p.slug = ? OR p.id = ?
+     WHERE (p.slug = ? OR p.id = ?) AND p.is_pitahc = 1
      LIMIT 1`,
     [userId, slug, slug]
   );
@@ -123,15 +124,29 @@ export default async function PlantDetailPage({
     );
   }
 
+  const normalizedProducts = (productRows || []).map((prod: any) => {
+    const rawSrc = prod.image_path || prod.imageUrl;
+    const imageKind = getProductImageKind(rawSrc, prod.image_verified, prod.image_type);
+    const resolvedImg = resolveProductImage(rawSrc, prod.image_verified, imageKind);
+    return {
+      ...prod,
+      imageUrl: resolvedImg,
+      image_path: resolvedImg,
+      image_type: imageKind,
+      image_verified: imageKind === "AUTHENTIC_PRODUCT" ? 1 : 0,
+    };
+  });
+
   return (
     <PlantDetailSections
       plant={{
         ...plant,
+        imageUrl: resolvePlantImage(plant.local_image_path || plant.imageUrl),
         isSaved,
       }}
       guide={guide}
       references={refRows || []}
-      products={productRows || []}
+      products={normalizedProducts}
       preparations={prepRows || []}
       preparationReferences={prepRefRows || []}
     />

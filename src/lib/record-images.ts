@@ -51,16 +51,26 @@ export function getProductImageKind(
   isVerified?: boolean | number | null,
   imageType?: string | null
 ): ProductImageKind {
+  if (!src) return "PLACEHOLDER";
+  const cleaned = src.trim();
   if (
-    imageType === "AUTHENTIC_PRODUCT" ||
-    (isVerified && isVerifiedProductImage(src, isVerified)) ||
-    (src && VERIFIED_PRODUCT_IMAGES.has(src.trim()))
+    !cleaned ||
+    cleaned.endsWith("/placeholder.svg") ||
+    cleaned.startsWith("/images/plants/") ||
+    !cleaned.startsWith("/images/products/")
+  ) {
+    return "PLACEHOLDER";
+  }
+  if (
+    VERIFIED_PRODUCT_IMAGES.has(cleaned) ||
+    (isVerified && isVerifiedProductImage(cleaned, isVerified)) ||
+    (imageType === "AUTHENTIC_PRODUCT" && !cleaned.startsWith("/images/products/generated/"))
   ) {
     return "AUTHENTIC_PRODUCT";
   }
   if (
     imageType === "AI_REPRESENTATIVE" ||
-    (src && src.trim().startsWith("/images/products/generated/"))
+    cleaned.startsWith("/images/products/generated/")
   ) {
     return "AI_REPRESENTATIVE";
   }

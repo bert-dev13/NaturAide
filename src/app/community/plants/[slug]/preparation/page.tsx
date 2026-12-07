@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import pool from "@/lib/db";
 import { getLatestUserScreening } from "@/lib/safety-server";
+import { resolvePlantImage } from "@/lib/record-images";
 import MobileAppHeader from "@/components/community/MobileAppHeader";
 import IndividualPreparationView, {
   DetailedPreparation,
@@ -36,11 +37,11 @@ export default async function PlantPreparationRoutePage({
   const isProfessionalGuidanceRequired =
     screening.evaluationResult === "PROFESSIONAL_GUIDANCE_REQUIRED";
 
-  // Query plant from MySQL
+  // Query PITAHC plant from MySQL
   const [plantRows]: any = await pool.query(
     `SELECT id, slug, commonName, scientificName, imageUrl, local_image_path, category, simpleUse, is_pitahc
      FROM plants
-     WHERE slug = ? OR id = ?
+     WHERE (slug = ? OR id = ?) AND is_pitahc = 1
      LIMIT 1`,
     [slug, slug]
   );
@@ -55,7 +56,7 @@ export default async function PlantPreparationRoutePage({
     slug: plantRaw.slug,
     commonName: plantRaw.commonName,
     scientificName: plantRaw.scientificName,
-    imageUrl: plantRaw.local_image_path || plantRaw.imageUrl,
+    imageUrl: resolvePlantImage(plantRaw.local_image_path || plantRaw.imageUrl),
     category: plantRaw.category,
     simpleUse: plantRaw.simpleUse,
     is_pitahc: plantRaw.is_pitahc,
@@ -94,16 +95,23 @@ export default async function PlantPreparationRoutePage({
 
     // 3. Precautions
     const [precautions]: any = await pool.query(
-      `SELECT id, precaution
+      `SELECT id, COALESCE(precaution, precaution_text) AS precaution
        FROM preparation_precautions
        WHERE preparation_id = ?
-       ORDER BY id ASC`,
+       ORDER BY sort_order ASC, id ASC`,
       [prep.id]
     );
 
     // 4. References
     const [references]: any = await pool.query(
-      `SELECT id, source_type, source_title, organization_or_authors, publication_year, doi_or_pmid, source_url, verified_at
+      `SELECT id,
+              source_type,
+              COALESCE(source_title, citation) AS source_title,
+              organization_or_authors,
+              publication_year,
+              doi_or_pmid,
+              COALESCE(source_url, reference_url) AS source_url,
+              verified_at
        FROM preparation_references
        WHERE preparation_id = ?
        ORDER BY publication_year DESC, id ASC`,

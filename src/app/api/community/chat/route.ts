@@ -12,9 +12,12 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, code: "UNAUTHORIZED", error: "Please sign in to use Ask NaturAide." },
+        { status: 401 }
+      );
     }
 
     const { searchParams } = new URL(request.url);
@@ -51,7 +54,7 @@ export async function GET(request: NextRequest) {
     // Handle Page -> Chat context query parameters
     if (plantParam) {
       const [plants]: any = await pool.query(
-        "SELECT id, slug, commonName, scientificName FROM plants WHERE id = ? OR slug = ? LIMIT 1",
+        "SELECT id, slug, commonName, scientificName FROM plants WHERE (id = ? OR slug = ?) AND is_pitahc = 1 LIMIT 1",
         [plantParam, plantParam]
       );
       if (plants.length > 0) {
@@ -163,20 +166,45 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Chat GET error:", error);
-    return NextResponse.json({ error: "Failed to load chat history" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, code: "CHAT_LOAD_ERROR", error: "Unable to load your conversation history right now. Please try refreshing." },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, code: "UNAUTHORIZED", error: "Your session has expired. Please sign in again to continue chatting." },
+        { status: 401 }
+      );
     }
 
-    const { message, conversationId, plantId, productId, preparationId } = await request.json();
+    let body: {
+      message?: unknown;
+      conversationId?: number | null;
+      plantId?: string | null;
+      productId?: string | null;
+      preparationId?: string | null;
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, code: "INVALID_JSON", error: "Invalid request payload. Please enter your question and try again." },
+        { status: 400 }
+      );
+    }
+
+    const { message, conversationId, plantId, productId, preparationId } = body || {};
     if (!message || typeof message !== "string" || !message.trim()) {
-      return NextResponse.json({ error: "Message is required" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, code: "EMPTY_MESSAGE", error: "Please enter a question before sending." },
+        { status: 400 }
+      );
     }
 
     const userText = message.trim();
@@ -233,9 +261,9 @@ export async function POST(request: NextRequest) {
       activeContextType = "PREPARATION";
     }
 
-    // Retrieve recent conversation history prior to resolution to assess contextual turn eligibility
+    // Retrieve recent conversation history (last 10 messages) for multi-turn context awareness
     const [recentMsgs]: any = await pool.query(
-      "SELECT sender, content, metadata FROM messages WHERE conversationId = ? ORDER BY id DESC LIMIT 6",
+      "SELECT sender, content, metadata FROM messages WHERE conversationId = ? ORDER BY id DESC LIMIT 10",
       [convId]
     );
 
@@ -316,13 +344,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 5. Generate assistant response
-    let assistantResponse = resolution.assistantDirectAnswer;
+    // 5. Generate natural conversational response via AI provider (only emergency safety notices bypass LLM)
+    let assistantResponse: string | undefined =
+      resolution.intent === "EMERGENCY" ? resolution.assistantDirectAnswer : undefined;
     let modelUsed = "natureaide-grounded-engine";
     let fallbackCount = 0;
 
     if (!assistantResponse) {
-      // Build concise system prompt with strict grounding
       const systemPrompt = buildSystemPrompt(
         screeningOutcome,
         resolution.knowledgeContextText,
@@ -332,7 +360,7 @@ export async function POST(request: NextRequest) {
         resolution.detectedLanguage || "en"
       );
 
-      const history = (recentMsgs || []).reverse();
+      const history = [...(recentMsgs || [])].reverse();
       const formattedMessages: ChatMessageParam[] = [
         { role: "system", content: systemPrompt },
         ...history.map((m: any) => ({
@@ -345,8 +373,8 @@ export async function POST(request: NextRequest) {
         formattedMessages.push({ role: "user", content: userText });
       }
 
-      // Execute chat with grounded fallback
-      const result = await executeChatWithFallback(formattedMessages, resolution.groundedFallbackAnswer);
+      const fallbackAnswer = resolution.groundedFallbackAnswer || resolution.assistantDirectAnswer;
+      const result = await executeChatWithFallback(formattedMessages, fallbackAnswer);
       assistantResponse = result.content;
       modelUsed = result.modelUsed;
       fallbackCount = result.fallbackCount;
@@ -361,6 +389,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      conversationId: convId,
       userMessage: {
         id: userMsgRes.insertId,
         sender: "USER",
@@ -384,17 +413,39 @@ export async function POST(request: NextRequest) {
       modelUsed,
       fallbackCount,
     });
-  } catch (error) {
-    console.error("Chat POST error:", error);
-    return NextResponse.json({ error: "Failed to send message" }, { status: 500 });
+  } catch (error: unknown) {
+    const errObj = error as { code?: string; message?: string };
+    console.error("Chat POST error:", {
+      code: errObj?.code || "UNKNOWN",
+      message: errObj?.message || String(error),
+    });
+
+    const isDbUnavailable =
+      errObj?.code === "ECONNREFUSED" ||
+      errObj?.code === "PROTOCOL_CONNECTION_LOST" ||
+      errObj?.code === "ETIMEDOUT";
+
+    return NextResponse.json(
+      {
+        success: false,
+        code: isDbUnavailable ? "SERVICE_UNAVAILABLE" : "CHAT_PROCESSING_ERROR",
+        error: isDbUnavailable
+          ? "NaturAide is temporarily unable to reach its knowledge base. Please try again in a moment."
+          : "Something went wrong while processing your question. Please try again.",
+      },
+      { status: isDbUnavailable ? 503 : 500 }
+    );
   }
 }
 
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, code: "UNAUTHORIZED", error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
     // Mark all existing non-archived conversations as archived

@@ -31,7 +31,7 @@ export default function ProductDirectoryCard({ product }: ProductDirectoryCardPr
       <div className="relative h-36 sm:h-40 w-full bg-[#fbfcfb] flex items-center justify-center p-3 border-b border-[#edf2ee] overflow-hidden">
         <RecordImage
           kind="product"
-          src={product.image_path}
+          src={product.image_path || product.imageUrl}
           isVerified={product.image_verified}
           imageType={product.image_type}
           alt={product.name}

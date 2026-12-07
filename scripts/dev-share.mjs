@@ -78,7 +78,9 @@ function shutdown(code = 0) {
   }
   try {
     const ngrok = require("@ngrok/ngrok")
-    if (typeof ngrok.disconnect === "function") ngrok.disconnect()
+    if (typeof ngrok.disconnect === "function") {
+      Promise.resolve(ngrok.disconnect()).catch(() => {})
+    }
   } catch {
     // The SDK is optional at shutdown.
   }

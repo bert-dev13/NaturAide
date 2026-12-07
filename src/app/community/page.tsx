@@ -4,6 +4,7 @@ import { RowDataPacket } from "mysql2";
 import { getSession } from "@/lib/auth";
 import pool from "@/lib/db";
 import { getLatestUserScreening } from "@/lib/safety-server";
+import { getProductImageKind, resolvePlantImage, resolveProductImage } from "@/lib/record-images";
 import MobileAppHeader from "@/components/community/MobileAppHeader";
 import CommunityHomeView from "@/components/community/home/CommunityHomeView";
 import {
@@ -42,10 +43,15 @@ export default async function CommunityHomePage() {
   try {
     // Fetch popular DOH/PITAHC plants from MySQL
     const [plants] = await pool.query<RowDataPacket[]>(
-      `SELECT id, slug, commonName, scientificName, category, simpleUse, badge, imageUrl, safetyNote
+      `SELECT id, slug, commonName, scientificName, category, simpleUse, badge, imageUrl, local_image_path, safetyNote
        FROM plants WHERE is_pitahc = 1 ORDER BY commonName ASC`
     );
-    popularPlants = (plants as unknown as CommunityPlantRecord[]) || [];
+    popularPlants = (plants || []).map((p) => ({
+      ...p,
+      imageUrl: resolvePlantImage(
+        (p.local_image_path as string | null) || (p.imageUrl as string | null)
+      ),
+    })) as unknown as CommunityPlantRecord[];
   } catch (err) {
     console.error("Error fetching plants for Community Home:", err);
     popularPlants = [];
@@ -74,7 +80,26 @@ export default async function CommunityHomePage() {
        ORDER BY hp.image_verified DESC, hp.name ASC
        LIMIT 6`
     );
-    herbalProducts = (products as unknown as CommunityProductRecord[]) || [];
+    herbalProducts = (products || []).map((prod) => {
+      const rawSrc = (prod.image_path as string | null) || (prod.imageUrl as string | null);
+      const imageKind = getProductImageKind(
+        rawSrc,
+        prod.image_verified as boolean | number | null,
+        prod.image_type as string | null
+      );
+      const resolvedImg = resolveProductImage(
+        rawSrc,
+        prod.image_verified as boolean | number | null,
+        imageKind
+      );
+      return {
+        ...prod,
+        imageUrl: resolvedImg,
+        image_path: resolvedImg,
+        image_type: imageKind,
+        image_verified: imageKind === "AUTHENTIC_PRODUCT" ? 1 : 0,
+      };
+    }) as unknown as CommunityProductRecord[];
   } catch (err) {
     console.error("Error fetching herbal products for Community Home:", err);
     herbalProducts = [];
@@ -83,15 +108,20 @@ export default async function CommunityHomePage() {
   if (userId) {
     try {
       const [savedP] = await pool.query<RowDataPacket[]>(
-        `SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.badge, p.imageUrl, p.simpleUse
+        `SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.badge, p.imageUrl, p.local_image_path, p.simpleUse
          FROM saved_plants sp
          JOIN plants p ON sp.plantId = p.id
-         WHERE sp.userId = ?
+         WHERE sp.userId = ? AND p.is_pitahc = 1
          ORDER BY sp.createdAt DESC
          LIMIT 4`,
         [userId]
       );
-      savedPlants = (savedP as unknown as CommunityPlantRecord[]) || [];
+      savedPlants = (savedP || []).map((p) => ({
+        ...p,
+        imageUrl: resolvePlantImage(
+          (p.local_image_path as string | null) || (p.imageUrl as string | null)
+        ),
+      })) as unknown as CommunityPlantRecord[];
 
       const [savedG] = await pool.query<RowDataPacket[]>(
         `SELECT pg.id, pg.title, pg.category, p.commonName as plantName
@@ -114,7 +144,26 @@ export default async function CommunityHomePage() {
          LIMIT 4`,
         [userId]
       );
-      savedProducts = (savedPr as unknown as CommunityProductRecord[]) || [];
+      savedProducts = (savedPr || []).map((prod) => {
+        const rawSrc = (prod.image_path as string | null) || (prod.imageUrl as string | null);
+        const imageKind = getProductImageKind(
+          rawSrc,
+          prod.image_verified as boolean | number | null,
+          prod.image_type as string | null
+        );
+        const resolvedImg = resolveProductImage(
+          rawSrc,
+          prod.image_verified as boolean | number | null,
+          imageKind
+        );
+        return {
+          ...prod,
+          imageUrl: resolvedImg,
+          image_path: resolvedImg,
+          image_type: imageKind,
+          image_verified: imageKind === "AUTHENTIC_PRODUCT" ? 1 : 0,
+        };
+      }) as unknown as CommunityProductRecord[];
     } catch (err) {
       console.error("Error fetching user saved guides:", err);
       savedPlants = [];

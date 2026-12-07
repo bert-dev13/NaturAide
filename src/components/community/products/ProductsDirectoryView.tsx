@@ -12,38 +12,37 @@ import {
   SyrupLiquid2DIcon,
   TopicalBalm2DIcon,
 } from "./ProductIcons2D";
-import PlantsEmptyState from "../plants/PlantsEmptyState";
 import PlantsSafetyBanner from "../plants/PlantsSafetyBanner";
 
 const FORMULATION_FILTERS = [
   {
     id: "all",
     label: "All Formulations",
-    match: "",
+    keywords: [] as string[],
     icon: <AllProducts2DIcon className="w-4 h-4" />,
   },
   {
     id: "tea",
     label: "Teas & Infusions",
-    match: "tea",
+    keywords: ["tea", "infusion", "herbal tea", "bag"],
     icon: <TeaInfusion2DIcon className="w-4 h-4" />,
   },
   {
     id: "capsule",
     label: "Capsules & Tablets",
-    match: "capsule",
+    keywords: ["capsule", "tablet", "caplet", "softgel", "pill"],
     icon: <Capsule2DIcon className="w-4 h-4" />,
   },
   {
     id: "syrup",
     label: "Syrups & Liquids",
-    match: "syrup",
+    keywords: ["syrup", "liquid", "drops", "suspension", "sachet", "elixir", "oral solution"],
     icon: <SyrupLiquid2DIcon className="w-4 h-4" />,
   },
   {
     id: "topical",
     label: "Balms & Topicals",
-    match: "ointment",
+    keywords: ["ointment", "balm", "cream", "gel", "lotion", "topical", "oil", "liniment", "rub"],
     icon: <TopicalBalm2DIcon className="w-4 h-4" />,
   },
 ];
@@ -81,9 +80,9 @@ export default function ProductsDirectoryView({
       // 2. Dosage Form Filter
       if (selectedForm !== "all") {
         const item = FORMULATION_FILTERS.find((f) => f.id === selectedForm);
-        const matchStr = item?.match || selectedForm;
-        const formText = `${prod.dosageForm || ""} ${prod.name}`.toLowerCase();
-        if (!formText.includes(matchStr.toLowerCase())) {
+        const keywords = item?.keywords || [selectedForm];
+        const formText = `${prod.dosageForm || ""} ${prod.productType || ""} ${prod.name}`.toLowerCase();
+        if (!keywords.some((kw) => formText.includes(kw))) {
           return false;
         }
       }
@@ -215,18 +214,35 @@ export default function ProductsDirectoryView({
             </motion.div>
           ))}
         </div>
-      ) : hasSearch ? (
-        <PlantsEmptyState
-          type="search"
-          searchQuery={searchQuery}
-          onClearSearch={onClearSearch || resetAllFilters}
-          onResetFilters={resetAllFilters}
-        />
       ) : (
-        <PlantsEmptyState
-          type="filter"
-          onResetFilters={resetAllFilters}
-        />
+        <div className="rounded-3xl bg-white border border-[#dde6df] p-8 sm:p-10 text-center space-y-3 shadow-2xs">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#f0f7f2] border border-[#dce8e0] flex items-center justify-center text-emerald-700">
+            <AllProducts2DIcon className="w-6 h-6" />
+          </div>
+          <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#0f2c20]">
+            {products.length === 0
+              ? "No products available"
+              : hasSearch
+                ? `No products match "${searchQuery}"`
+                : "No products match these filters"}
+          </h3>
+          <p className="text-xs sm:text-sm text-[#5f7468] max-w-md mx-auto">
+            {products.length === 0
+              ? "No verified Philippine FDA-registered herbal products are currently loaded in this catalog."
+              : "Try clearing your search or resetting the formulation filter to view all registered herbal products."}
+          </p>
+          {(hasSearch || isFiltering) && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f2c20] hover:bg-[#164533] text-white px-4 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* 4. COMPACT SAFETY & REGULATORY BANNER */}

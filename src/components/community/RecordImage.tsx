@@ -1,5 +1,14 @@
+"use client";
+
+import React, { useState } from "react";
 import Image from "next/image";
-import { isRecordPlaceholder, resolvePlantImage, resolveProductImage } from "@/lib/record-images";
+import {
+  PLANT_PLACEHOLDER,
+  PRODUCT_PLACEHOLDER,
+  isRecordPlaceholder,
+  resolvePlantImage,
+  resolveProductImage,
+} from "@/lib/record-images";
 
 type RecordImageProps = {
   kind: "plant" | "product";
@@ -22,15 +31,31 @@ export default function RecordImage({
   isVerified,
   imageType,
 }: RecordImageProps) {
-  const resolved = kind === "plant" ? resolvePlantImage(src) : resolveProductImage(src, isVerified, imageType);
+  const resolved =
+    kind === "plant"
+      ? resolvePlantImage(src)
+      : resolveProductImage(src, isVerified, imageType);
 
-  if (isRecordPlaceholder(resolved)) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+
+  const fallbackPlaceholder = kind === "product" ? PRODUCT_PLACEHOLDER : PLANT_PLACEHOLDER;
+  const showPlaceholder = isRecordPlaceholder(resolved) || failedSrc === resolved;
+
+  if (showPlaceholder) {
     return (
       // The placeholder is an original SVG, which the image optimizer does not accept.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={resolved} alt={alt} className="absolute inset-0 h-full w-full object-contain p-2" />
+      <img
+        src={fallbackPlaceholder}
+        alt={alt}
+        className="absolute inset-0 h-full w-full object-contain p-2"
+      />
     );
   }
+
+  const baseClass = className || (kind === "product" ? "object-contain p-1" : "object-cover");
+  const isLoaded = loadedSrc === resolved;
 
   return (
     <Image
@@ -39,7 +64,9 @@ export default function RecordImage({
       fill
       sizes={sizes}
       priority={priority}
-      className={className || (kind === "product" ? "object-contain p-1" : "object-cover")}
+      onLoad={() => setLoadedSrc(resolved)}
+      onError={() => setFailedSrc(resolved)}
+      className={`${baseClass} transition-opacity duration-200 ${isLoaded ? "opacity-100" : "opacity-95"}`}
     />
   );
 }

@@ -43,7 +43,7 @@ export async function GET(request: Request) {
         (SELECT COUNT(*) FROM preparation_references pr WHERE pr.preparation_id = tp.id) as reference_count
       FROM plants p
       JOIN traditional_preparations tp ON p.id = tp.plant_id
-      WHERE tp.status = 'PUBLISHED'
+      WHERE tp.status = 'PUBLISHED' AND p.is_pitahc = 1
     `;
     const params: any[] = [];
 

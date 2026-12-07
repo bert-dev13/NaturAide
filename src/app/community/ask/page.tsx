@@ -112,6 +112,11 @@ function AskNaturAideContent() {
   const [clearing, setClearing] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const tempIdRef = useRef(-1);
+  const getNextTempId = () => {
+    tempIdRef.current -= 1;
+    return tempIdRef.current;
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -165,7 +170,7 @@ function AskNaturAideContent() {
     setInputMessage("");
     setIsSending(true);
 
-    const tempId = -Date.now() - Math.floor(Math.random() * 1000);
+    const tempId = getNextTempId();
     setMessages((prev) => [
       ...prev,
       { id: tempId, sender: "USER", content: text },
@@ -180,23 +185,47 @@ function AskNaturAideContent() {
           conversationId,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
+
+      let data: {
+        success?: boolean;
+        conversationId?: number;
+        userMessage?: ChatMessage;
+        assistantMessage?: ChatMessage;
+        activeContext?: ActiveChatContext | null;
+        error?: string;
+      } | null = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+
+      if (res.ok && data?.success && data.userMessage && data.assistantMessage) {
+        const savedUserMsg = data.userMessage;
+        const savedAsstMsg = data.assistantMessage;
+        if (data.conversationId) {
+          setConversationId(data.conversationId);
+        }
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== tempId),
-          data.userMessage,
-          data.assistantMessage,
+          savedUserMsg,
+          savedAsstMsg,
         ]);
         setActiveContext(data.activeContext || null);
       } else {
+        const errorMessage =
+          data?.error ||
+          (res.status === 401
+            ? "Your session has expired. Please sign in again to continue."
+            : res.status === 503
+            ? "NaturAide is temporarily unavailable. Please try again in a moment."
+            : "Something went wrong while processing your question. Please try again.");
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== tempId),
           {
-            id: -Date.now() - Math.floor(Math.random() * 10000),
+            id: getNextTempId(),
             sender: "ASSISTANT",
-            content:
-              data.error ||
-              "I don’t currently have verified information about that in the NaturAide knowledge base.",
+            content: errorMessage,
           },
         ]);
       }

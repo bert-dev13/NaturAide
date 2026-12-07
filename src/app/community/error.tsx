@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { RotateCcw, Home } from "lucide-react";
 import { ShieldAlert2DIcon } from "@/components/community/CommunityIcons2D";
 
@@ -12,10 +13,20 @@ export default function CommunityError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
   useEffect(() => {
     // Keep technical error details safely logged in console, never in user-facing UI
     console.error("Community module error:", error);
   }, [error]);
+
+  const handleRetry = () => {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[70vh] px-6 py-12 text-center bg-[#faf9f5]">
@@ -33,16 +44,17 @@ export default function CommunityError({
 
       <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-xs">
         <button
-          onClick={() => reset()}
-          className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-sm font-extrabold shadow-sm active:scale-95 transition-all cursor-pointer"
+          type="button"
+          onClick={handleRetry}
+          disabled={isPending}
+          className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0f2c20] hover:bg-[#1e5c44] disabled:opacity-60 text-white text-sm font-extrabold shadow-sm active:scale-95 transition-all cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4" />
-          <span>Try Again</span>
+          <RotateCcw className={`w-4 h-4 ${isPending ? "animate-spin" : ""}`} />
+          <span>{isPending ? "Retrying..." : "Try Again"}</span>
         </button>
 
         <Link
           href="/community"
-          onClick={() => reset()}
           className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white border border-[#dde6df] hover:bg-[#f0f4f1] text-[#0f2c20] text-sm font-bold shadow-2xs active:scale-95 transition-all"
         >
           <Home className="w-4 h-4 text-[#52796f]" />

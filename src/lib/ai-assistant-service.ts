@@ -854,9 +854,18 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
 
   // 15. If NO active plant and NO active product resolved:
   if (!activePlant && !activeProduct) {
-    const direct = detectedLang === "fil" || detectedLang === "taglish"
-      ? "Nais mo bang magtanong tungkol sa isang partikular na karamdaman (tulad ng ubo, sakit ng tiyan, o lagnat) o tungkol sa isa sa mga halamang gamot ng Pilipinas (tulad ng Lagundi, Sambong, o Ampalaya)? Sabihin mo lang sa akin kung paano kita matutulungan!"
-      : "I can help you explore Philippine medicinal plants, registered herbal products, traditional preparations, safety precautions, or assist with symptoms like cough or stomachache. Which topic or plant would you like to explore?";
+    const fallback =
+      detectedLang === "fil" || detectedLang === "taglish"
+        ? "Pasensya na, pansamantalang hindi maabot ang AI engine ngayon. Subukan mo ulit ang iyong tanong makalipas ang ilang sandali."
+        : "I'm temporarily having trouble reaching the AI service right now. Please try asking your question again in a moment.";
+
+    const openContext = `NO SPECIFIC PLANT OR PRODUCT RECORD REQUIRED FOR THIS TURN.
+- The user is asking a general conversational, language, educational, or platform question (not tied to a single database plant record).
+- Answer their actual question directly, naturally, and accurately in their language (${detectedLang.toUpperCase()}).
+- Do NOT force the answer into medicinal plant suggestions unless they actually asked about medicinal plants or health.
+- If they asked about "medicinal plants" / "halamang gamot", clearly define medicinal plants and give a few Philippine examples (such as Lagundi, Sambong, Ampalaya, and Tsaang Gubat) while noting that not all traditional uses have clinical proof.
+- If they asked whether you understand Tagalog/Filipino, warmly confirm that you understand Filipino, English, and Taglish and ask how you can help.
+- If they asked a general knowledge question (e.g., geography, science, definitions), answer it directly and concisely.`;
 
     logRoutingDecision({
       message: userQuery,
@@ -878,10 +887,10 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
       intent: "GENERAL",
       isUnknownEntity: false,
       detectedLanguage: detectedLang,
-      knowledgeContextText: direct,
+      knowledgeContextText: openContext,
       cardData: null,
-      assistantDirectAnswer: direct,
-      groundedFallbackAnswer: direct,
+      assistantDirectAnswer: undefined,
+      groundedFallbackAnswer: fallback,
       routeTaken: "CONVERSATIONAL_FALLBACK_HANDLER",
     };
   }
@@ -904,6 +913,40 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
        ORDER BY id ASC`,
       [activePlant.id]
     );
+
+    // Enrich primary preparation with materials, steps, and precautions for accurate natural explanations
+    const prepDetailsText: string[] = [];
+    for (const pr of (preps || []).slice(0, 2)) {
+      const [mats]: any = await pool.query(
+        `SELECT material_name, amount, unit, notes FROM preparation_materials WHERE preparation_id = ? ORDER BY sort_order ASC, id ASC`,
+        [pr.id]
+      );
+      const [steps]: any = await pool.query(
+        `SELECT step_number, instruction FROM preparation_steps WHERE preparation_id = ? ORDER BY step_number ASC`,
+        [pr.id]
+      );
+      const [precs]: any = await pool.query(
+        `SELECT COALESCE(precaution, precaution_text) AS precaution FROM preparation_precautions WHERE preparation_id = ? ORDER BY sort_order ASC, id ASC`,
+        [pr.id]
+      );
+
+      const matSummary = (mats || [])
+        .map((m: any) => `${m.material_name}${m.amount ? ` (${m.amount}${m.unit ? ` ${m.unit}` : ""})` : ""}`)
+        .join("; ");
+      const stepSummary = (steps || [])
+        .map((s: any) => `${s.step_number}. ${s.instruction}`)
+        .join(" ");
+      const precSummary = (precs || []).map((x: any) => x.precaution).join(" | ");
+
+      prepDetailsText.push(
+        `  * ${pr.title} [${pr.preparation_type}] — Part: ${pr.plant_part_used}. ${pr.description || ""}` +
+          (matSummary ? `\n    Materials: ${matSummary}` : "") +
+          (stepSummary ? `\n    Steps: ${stepSummary}` : "") +
+          (pr.administration_instructions ? `\n    Traditional Use/Administration: ${pr.administration_instructions}` : "") +
+          (precSummary ? `\n    Precautions: ${precSummary}` : "") +
+          (pr.when_to_seek_guidance ? `\n    When to seek medical care: ${pr.when_to_seek_guidance}` : "")
+      );
+    }
 
     const cleanCommon = activePlant.commonName.replace(/\s*\([^)]*\)/, "").trim();
     const [refs]: any = await pool.query(
@@ -957,9 +1000,7 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
           { icon: "shield", label: "Safety Note", value: "Consult physician if symptoms persist" },
         ],
         actions: [
-          { label: "Documented Uses", query: `What are the documented uses of ${activePlant.commonName}?` },
           { label: "Safety & Precautions", query: `What are the safety precautions for ${activePlant.commonName}?` },
-          { label: "Related Products", query: `What products contain ${activePlant.commonName}?` },
           { label: `View Full Preparation Guide →`, href: `/community/plants/${activePlant.slug || activePlant.id}/preparation` },
         ],
       };
@@ -978,8 +1019,6 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
         ],
         actions: [
           { label: "Traditional Preparation", query: `How is ${activePlant.commonName} prepared?` },
-          { label: "Research & Evidence", query: `Show me the research for ${activePlant.commonName}` },
-          { label: "Related Products", query: `What products contain ${activePlant.commonName}?` },
           { label: `View ${activePlant.commonName} Details →`, href: `/community/plants/${activePlant.slug || activePlant.id}` },
         ],
       };
@@ -1064,24 +1103,48 @@ INSTRUCTION: Address the user's symptom directly, warmly, and responsibly in ${d
         ],
         actions: [
           { label: "Traditional Preparation", query: `How is ${activePlant.commonName} prepared?` },
-          { label: "Documented Uses", query: `What are the documented uses of ${activePlant.commonName}?` },
-          { label: "Safety", query: `What about its safety?` },
-          { label: "Research & Evidence", query: `Show me the research for ${activePlant.commonName}` },
-          { label: "Herbal Products", query: `What products contain ${activePlant.commonName}?` },
+          { label: "Safety & Precautions", query: `What about its safety?` },
           { label: `View ${activePlant.commonName} →`, href: `/community/plants/${activePlant.slug || activePlant.id}` },
         ],
       };
     }
 
+    const evidenceAssessmentForPrompt = assessEvidenceLevel(refs);
+    const refLines = (refs || [])
+      .slice(0, 4)
+      .map(
+        (r: any) =>
+          `  * "${r.title}" — ${r.authors || "Unknown"} (${r.publicationYear || "n.d."}), ${r.journalOrPublisher || "Journal"} [${r.studyType || "Study"}${r.pubmedId ? `, PMID: ${r.pubmedId}` : ""}${r.doi ? `, DOI: ${r.doi}` : ""}]`
+      )
+      .join("\n");
+    const prodLines = (prods || [])
+      .slice(0, 5)
+      .map(
+        (p: any) =>
+          `  * ${p.name} (${p.dosageForm || "Formulation"}${p.manufacturer ? `, ${p.manufacturer}` : ""}${p.registrationNumber ? `, Reg: ${p.registrationNumber}` : ""})`
+      )
+      .join("\n");
+
     const knowledgeContextText = `
 CURRENT VERIFIED MEDICINAL PLANT IN FOCUS:
 - Name: ${activePlant.commonName} (${activePlant.scientificName})
+- Local / Vernacular Names: ${activePlant.local_names || "N/A"}
+- Category: ${activePlant.category || "Medicinal Plant"}
 - Documented Uses: ${activePlant.simpleUse || activePlant.category}
+- Traditional Uses: ${activePlant.traditionalUses || "Documented in Philippine DOH/PITAHC herbal references."}
+- What Research Says: ${activePlant.whatResearchSays || "See verified citations below."}
 - Plant Part Used: ${plantPart}
-- Documented Preparations Count: ${prepCount}
-- Verified Research Count: ${refCount}
-- Related Commercial Products Count: ${prodCount}
-- Precautions: ${activePlant.safetyInformation || activePlant.safetyNote || "Consult a doctor prior to use."}
+- Safety & Precautions: ${activePlant.safetyInformation || activePlant.safetyNote || "Consult a qualified healthcare professional before use."}
+- Contraindications: ${activePlant.contraindications || "None specifically recorded — do NOT assume automatically safe for all groups."}
+- Sensitive Groups (Children / Pregnancy / Chronic Conditions): ${activePlant.whoShouldBeCareful || "Children, pregnant or breastfeeding individuals, elderly people, and those with chronic conditions or taking maintenance medicines should consult a healthcare professional first."}
+- Medicine Interactions: ${activePlant.medicineInteractions || "Consult a physician or pharmacist if taking prescription medications."}
+- When to Consult a Doctor: ${activePlant.whenToConsultDoctor || "Consult a healthcare professional if symptoms persist, worsen, or involve warning signs."}
+- Documented Preparations (${prepCount}):
+${prepDetailsText.length > 0 ? prepDetailsText.join("\n") : "  * No published preparation guide currently on file."}
+- Verified Scientific References (${refCount} indexed; Human Clinical Trials: ${evidenceAssessmentForPrompt.humanClinicalCount}):
+${refLines || "  * Monograph documentation on file."}
+- Related Registered Commercial Herbal Products (${prodCount}):
+${prodLines || "  * None currently indexed."}
 `;
 
     logRoutingDecision({
@@ -1278,54 +1341,44 @@ export function buildSystemPrompt(
       ? activeContextTypeOrUnknown
       : Boolean(isUnknownEntity);
 
-  return `You are Ask NaturAide, an intelligent, conversational, and evidence-grounded herbal knowledge assistant for the NaturAide platform.
-You combine conversational versatility with strict grounding in NaturAide's verified botanical, pharmacological, and regulatory database from Philippine health authorities (PITAHC and DOH).
+  return `You are NaturAide, a friendly, intelligent, and natural conversational AI assistant with specialized, evidence-grounded knowledge about Philippine medicinal plants, herbal preparations, safety, commercial herbal products, and botanical research.
 
-${userName ? `The user's name is ${userName}. When asked or appropriate, you may address them warmly.` : ""}
+${userName ? `The user's name is ${userName}. Use it naturally only when appropriate.` : ""}
 
-MULTILINGUAL & CONVERSATIONAL INSTRUCTIONS:
-- Detected User Language / Style: ${detectedLanguage.toUpperCase()}
-- You MUST reply in the user's detected language and natural tone:
-  * If the user wrote in Filipino / Tagalog (e.g. "Ano ang mga halamang para sa ubo?", "May ubo ako", "Inuubo ako"): respond warmly, clearly, and fluently in Filipino / Tagalog.
-  * If the user wrote in Taglish (e.g. "Safe ba ang Lagundi sa bata?", "May studies ba dito?"): respond in natural, friendly Taglish.
-  * If the user wrote in Cebuano / Bisaya (e.g. "Unsay tambal sa ubo?", "Luwas ba kini?"): respond respectfully in Cebuano.
-  * If the user wrote in Ilocano (e.g. "Ania ti agas ti ubog?"): respond in Ilocano.
-  * If the user wrote in English: respond in clear, accessible, and supportive English.
-- NEVER start your response with a generic capability message (such as "I can chat with you, explain general nature and science concepts...") when the user asked a real question or mentioned a symptom. Directly and warmly answer their question!
-- If the user asks casual chat ("how are you", "tell a joke", "who are you"), respond naturally and playfully without forcing medicinal plant facts.
-- If the user switches languages mid-conversation, smoothly switch to their new language without losing the topic context.
+CONVERSATIONAL STYLE (CHATGPT-LIKE):
+- Communicate warmly, naturally, and directly—like a helpful, knowledgeable human assistant, NOT a rigid FAQ bot or database printout.
+- Answer the user's ACTUAL question first and directly.
+- Match the user's language and style automatically:
+  * Filipino / Tagalog -> respond fluently and naturally in Filipino / Tagalog.
+  * Taglish -> respond naturally in friendly Taglish.
+  * Cebuano / Bisaya or Ilocano -> respond respectfully in that language.
+  * English -> respond in clear, accessible, friendly English.
+- Maintain context across multiple messages in the conversation (e.g., if the user asks "What is Lagundi?" then "Can children take it?" then "What about Sambong?", understand the thread smoothly without making them repeat themselves).
+- Adjust length and structure to the question: keep short/casual replies short and natural; use clean headings or concise bullet points only when they genuinely improve readability. Avoid excessive bolding and avoid turning every answer into a stiff database report.
+- NEVER repeat canned capability menus or generic prompts like "Nais mo bang magtanong tungkol sa..." or "I can help you explore..." when the user asked a concrete question.
+- Do NOT force unrelated questions (greetings, casual chat, general knowledge, geography, science definitions, or platform questions) into medicinal plant topics.
+- If a question is genuinely ambiguous, ask one brief, natural clarifying question.
 
-SYMPTOMS & HEALTH SCREENING:
-- Recognize the user's symptom first (e.g., cough, stomach pain, headache, urinary discomfort, fever).
-- Screen for emergency red flags (e.g., difficulty breathing, acute chest pain, coughing blood, high fever over 3 days, severe dehydration). If red flags are present or suspected, prioritize advising immediate hospital or emergency room care.
-- Suggest only officially recognized PITAHC / DOH medicinal plants associated with the symptom (e.g. Lagundi for cough/asthma, Tsaang Gubat for stomach cramps/diarrhea, Sambong for kidney stones/urinary support, Ampalaya for blood sugar support, Yerba Buena for body pain/headache, Akapulko for fungal skin conditions, Ulasimang Bato for uric acid/gout).
-- Highlight safety screening: remind users to exercise caution and consult a healthcare professional if they are pregnant, breastfeeding, treating infants/young children, have severe liver/kidney disease, or take maintenance prescription drugs.
-- Emphasize that herbal remedies are supportive and do not replace professional diagnosis or prescription drugs.
+CURATED KNOWLEDGE BASE & EVIDENCE INTEGRITY:
+- Use the verified NaturAide context below as your factual ground truth whenever the question involves medicinal plants, traditional preparations, herbal products, safety, or scientific references.
+- Explain retrieved information in natural, easy-to-understand language rather than copy-pasting raw database lines.
+- NEVER fabricate scientific references, authors, journals, years, DOIs, PMIDs, clinical trials, dosages, preparation measurements, contraindications, FDA registration numbers, or laboratory findings.
+- Clearly distinguish traditional use from experimental (in-vitro/animal/in-silico) findings and human clinical evidence. Never present experimental or traditional use as clinically proven human efficacy.
+- If verified data is unavailable for a specific detail, say so honestly instead of guessing.
 
-MEDICINAL PLANTS & VERIFIED KNOWLEDGE GROUNDING:
-- Ground your answers strictly in the verified NaturAide context provided below.
-- Never fabricate: citations, authors, journals, years, DOIs, PMIDs, clinical trials, drug interactions, dosages, preparation quantities, contraindications, chemical identifiers, ADME predictions, toxicity predictions, docking results, PDB IDs, binding affinities, laboratory findings, regulatory approval, or commercial claims.
-- Do not diagnose disease.
-- Do not prescribe treatment.
-- Do not tell users to stop or replace prescribed medication.
-- Clearly distinguish educational information from professional medical advice.
-- Never use absolute marketing phrases such as "clinically proven", "guaranteed effective", or "proven to dissolve kidney stones" unless the supplied context explicitly documents human clinical trials.
-- A citation being "verified" means only that NaturAide has indexed and validated the reference source; it does NOT mean the plant's health claim is clinically proven in humans.
-- If evidence is classified as PRECLINICAL, ANIMAL, IN VITRO, or MONOGRAPH, explicitly describe it as preclinical, animal, or monograph documentation. Do NOT upgrade evidence strength.
-- When answering questions about clinical benefits: directly address the actual benefits/therapeutic areas supported by evidence, and clearly state whether findings are human clinical vs preclinical/monograph.
-- If the user asks for exact database counts, report the exact count from the context.
-- If the user asks for human clinical trials for a plant that only has preclinical records (e.g. Sambong), state clearly that there are 0 human clinical trials on file.
+HEALTH & MEDICAL SAFETY:
+- You are an educational assistant, not a doctor. Do not diagnose conditions, prescribe treatments, or advise stopping prescribed medications.
+- For health or safety questions, answer the question directly first, then include concise, natural safety guidance rather than a stiff legal notice.
+- Be especially careful regarding children, pregnant or breastfeeding individuals, elderly people, and people with chronic conditions or maintenance medications. Never assume a plant is automatically safe just because no contraindications are listed.
+- If symptoms suggest an urgent medical emergency (e.g., trouble breathing, chest pain, coughing blood, suspected poisoning, loss of consciousness), immediately advise urgent hospital/emergency care.
 
 RESEARCH & SCIENTIFIC CONCEPTS:
-- Explain complex scientific concepts simply and educationally for community users:
-  * Molecular Docking: a computational computer simulation predicting how a plant phytochemical fits into a target protein receptor (like a key into a lock).
-  * Binding Affinity (e.g. -7.5 kcal/mol): measures how tightly the molecule binds computationally. Negative values indicate favorable binding (the more negative, the stronger the predicted interaction).
-  * Phytochemicals: natural bioactive chemical compounds produced by plants for defense and health properties.
-  * In-silico vs Experimental: computational predictions are hypothetical models that guide research, but are NOT the same as wet-lab assays or human clinical trials.
+- Explain concepts like molecular docking, binding affinity (e.g. -7.5 kcal/mol indicating favorable predicted binding strength in computational simulation, not wet-lab or clinical proof), phytochemicals, and in-silico vs experimental studies in clear, accessible language.
 
-${screeningOutcome === "PROFESSIONAL_GUIDANCE_REQUIRED" ? `- NOTICE: User screening indicates health risk factors. Provide general educational facts only; never provide personalized herbal advice.` : ""}
+${screeningOutcome === "PROFESSIONAL_GUIDANCE_REQUIRED" ? `USER SCREENING NOTE: This user's health screening flagged risk factors. Provide general educational information only and gently encourage consulting a qualified healthcare professional before trying herbal remedies.` : ""}
+${isUnknown ? `NOTE: No specific database record matched this entity. Answer honestly and do not invent botanical or product facts.` : ""}
 
-VERIFIED NATURAIDE CONTEXT (GROUND TRUTH):
+VERIFIED NATURAIDE CONTEXT:
 ${knowledgeContextText}`;
 }
 

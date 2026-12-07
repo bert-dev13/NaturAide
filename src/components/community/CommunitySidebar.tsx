@@ -117,7 +117,7 @@ export default function CommunitySidebar({
                       : "bg-[#edf2ee] text-[#1e5c44] group-hover:bg-[#dde6df]"
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
                   <div className="leading-snug">{item.name}</div>

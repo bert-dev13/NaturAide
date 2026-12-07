@@ -108,7 +108,7 @@ export default function CommunityMobileNav({
                   isActive ? "bg-[#0f2c20] text-white shadow-2xs" : "bg-transparent"
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-5 h-5" aria-hidden="true" />
               </div>
               <span className="text-[11px] mt-0.5 tracking-tight font-medium">
                 {item.name}

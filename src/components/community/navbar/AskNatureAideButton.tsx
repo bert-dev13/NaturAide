@@ -129,7 +129,7 @@ export default function AskNatureAideButton({
                 ease: "easeInOut",
               }}
             >
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true" focusable="false">
                 <path
                   d="M6 0L7.3 4.2L12 6L7.3 7.8L6 12L4.7 7.8L0 6L4.7 4.2L6 0Z"
                   fill="#fde047"
@@ -155,7 +155,7 @@ export default function AskNatureAideButton({
                 delay: 0.6,
               }}
             >
-              <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
+              <svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true" focusable="false">
                 <path
                   d="M6 0L7 4.5L12 6L7 7.5L6 12L5 7.5L0 6L5 4.5L6 0Z"
                   fill="#fef08a"

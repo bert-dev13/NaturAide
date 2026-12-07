@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getLatestUserScreening } from "@/lib/safety-server";
-import { isVerifiedProductImage, PRODUCT_PLACEHOLDER, getProductImageKind, resolveProductImage } from "@/lib/record-images";
+import { getProductImageKind, resolvePlantImage, resolveProductImage } from "@/lib/record-images";
 
 export async function GET() {
   try {
@@ -28,10 +28,10 @@ export async function GET() {
     // Saved plants
     const [savedPlants]: any = await pool.query(
       `
-      SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl, p.safetyNote, sp.createdAt as savedAt
+      SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl, p.local_image_path, p.safetyNote, sp.createdAt as savedAt
       FROM saved_plants sp
       JOIN plants p ON sp.plantId = p.id
-      WHERE sp.userId = ?
+      WHERE sp.userId = ? AND p.is_pitahc = 1
       ORDER BY sp.createdAt DESC
       `,
       [session.id]
@@ -73,7 +73,11 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      savedPlants: savedPlants.map((p: any) => ({ ...p, isSaved: true })),
+      savedPlants: savedPlants.map((p: any) => ({
+        ...p,
+        imageUrl: resolvePlantImage(p.local_image_path || p.imageUrl),
+        isSaved: true,
+      })),
       savedProducts: savedProducts.map((p: any) => {
         const imageKind = getProductImageKind(p.image_path || p.imageUrl, p.image_verified, p.image_type);
         const resolvedImg = resolveProductImage(p.image_path || p.imageUrl, p.image_verified, imageKind);

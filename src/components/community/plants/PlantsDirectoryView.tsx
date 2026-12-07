@@ -4,8 +4,9 @@ import React, { useState, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpDown } from "lucide-react";
 import { HerbalPlantItem } from "@/components/community/HerbalGuideClient";
+import { plantMatchesSearchQuery, plantMatchesUseCategory } from "@/lib/plant-use-categories";
 import PlantsHero from "./PlantsHero";
-import PlantsCategoryFilters, { PLANT_CATEGORIES } from "./PlantsCategoryFilters";
+import PlantsCategoryFilters from "./PlantsCategoryFilters";
 import PlantsFeaturedCard from "./PlantsFeaturedCard";
 import PlantsDirectoryCard from "./PlantsDirectoryCard";
 import PlantsSafetyBanner from "./PlantsSafetyBanner";
@@ -38,26 +39,14 @@ export default function PlantsDirectoryView({
   // Filter and sort plants
   const filteredPlants = useMemo(() => {
     let list = plants.filter((plant) => {
-      // 1. Search Query
-      if (activeSearchQuery.trim()) {
-        const q = activeSearchQuery.toLowerCase().trim();
-        const matches =
-          plant.commonName.toLowerCase().includes(q) ||
-          plant.scientificName.toLowerCase().includes(q) ||
-          (plant.local_names && plant.local_names.toLowerCase().includes(q)) ||
-          plant.category.toLowerCase().includes(q) ||
-          plant.simpleUse.toLowerCase().includes(q);
-        if (!matches) return false;
+      // 1. Search Query (matches names, scientific name, local names, documented uses, and use categories)
+      if (activeSearchQuery.trim() && !plantMatchesSearchQuery(plant, activeSearchQuery)) {
+        return false;
       }
 
-      // 2. Category Filter
-      if (selectedCategory !== "all") {
-        const catObj = PLANT_CATEGORIES.find((c) => c.id === selectedCategory);
-        const matchStr = catObj?.match || selectedCategory;
-        const text = `${plant.category} ${plant.simpleUse} ${plant.commonName}`.toLowerCase();
-        if (!text.includes(matchStr.toLowerCase())) {
-          return false;
-        }
+      // 2. Explore by Use Category Filter (evidence-grounded therapeutic use matching)
+      if (selectedCategory !== "all" && !plantMatchesUseCategory(plant, selectedCategory)) {
+        return false;
       }
 
       return true;

@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getLatestUserScreening } from "@/lib/safety-server";
+import { resolvePlantImage } from "@/lib/record-images";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -33,13 +34,13 @@ export async function GET(
     // Fetch plant
     const [plantRows]: any = await pool.query(
       `
-      SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl,
+      SELECT p.id, p.slug, p.commonName, p.scientificName, p.category, p.simpleUse, p.badge, p.imageUrl, p.local_image_path,
              p.preparation, p.safetyNote, p.botanical_synonyms, p.local_names, p.plant_parts_used,
              p.source_organization, p.source_url, p.source_verified, p.source_verified_at, p.is_pitahc,
              p.image_attribution AS imageAttribution,
              EXISTS(SELECT 1 FROM saved_plants sp WHERE sp.userId = ? AND sp.plantId = p.id) as isSaved
       FROM plants p
-      WHERE p.slug = ? OR p.id = ?
+      WHERE (p.slug = ? OR p.id = ?) AND p.is_pitahc = 1
       LIMIT 1
       `,
       [session.id, slug, slug]
@@ -94,6 +95,7 @@ export async function GET(
       success: true,
       plant: {
         ...plant,
+        imageUrl: resolvePlantImage(plant.local_image_path || plant.imageUrl),
         isSaved: Boolean(plant.isSaved),
         guide,
         references: references || [],
