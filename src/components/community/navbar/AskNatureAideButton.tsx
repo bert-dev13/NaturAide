@@ -67,8 +67,8 @@ export default function AskNatureAideButton({
 
         {/* Circular Mascot Disc (56px mobile - 62px sm/desktop) */}
         <div
-          className={`relative w-[56px] h-[56px] sm:w-[62px] sm:h-[62px] rounded-full p-[2.5px] bg-white shadow-[0_8px_20px_-3px_rgba(5,150,105,0.42)] transition-shadow duration-200 ${
-            isActive ? "ring-2 ring-emerald-500/80 shadow-[0_10px_24px_-2px_rgba(5,150,105,0.55)]" : ""
+          className={`relative w-[56px] h-[56px] sm:w-[60px] sm:h-[60px] rounded-full p-[2px] bg-gradient-to-br from-emerald-300 via-teal-200 to-emerald-400 ring-4 ring-[#0d2c20] shadow-[0_8px_22px_-2px_rgba(16,185,129,0.5)] transition-shadow duration-200 ${
+            isActive ? "shadow-[0_10px_28px_-2px_rgba(52,211,153,0.7)]" : ""
           }`}
         >
           {/* Inner Botanical Gradient Disc */}
@@ -169,23 +169,23 @@ export default function AskNatureAideButton({
       {/* Label Under Centerpiece */}
       <div className="flex flex-col items-center mt-1">
         <span
-          className={`text-[10px] sm:text-[11px] font-bold tracking-tight text-center leading-none transition-colors duration-200 ${
+          className={`text-[10px] sm:text-[11px] tracking-tight text-center leading-none transition-colors duration-200 ${
             isActive
-              ? "text-[#064e3b] font-black"
+              ? "text-white font-black"
               : isHovered
-              ? "text-emerald-700 font-extrabold"
-              : "text-[#52796f] font-semibold"
+              ? "text-emerald-100 font-bold"
+              : "text-emerald-200/75 font-semibold"
           }`}
         >
           {item.label}
         </span>
 
-        {/* Tiny Colored Indicator Underneath */}
+        {/* Glowing Active Pill Indicator */}
         <div className="h-1.5 mt-0.5 flex items-center justify-center">
           {isActive && (
             <motion.div
               layoutId="activeNavIndicator"
-              className="w-1.5 h-1.5 rounded-full bg-emerald-600 shadow-xs"
+              className="w-4 h-1 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
               transition={{
                 type: "spring",
                 stiffness: 450,

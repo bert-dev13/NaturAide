@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import SavedHero from "./SavedHero";
-import SavedLibrarySummary from "./SavedLibrarySummary";
 import SavedFilters, { SavedFilterCategory } from "./SavedFilters";
 import SavedPlantCard from "./SavedPlantCard";
 import SavedProductCard from "./SavedProductCard";
@@ -27,7 +25,6 @@ export default function SavedDirectoryView({
   initialGuides = [],
   loading = false,
 }: SavedDirectoryViewProps) {
-  const shouldReduceMotion = useReducedMotion();
 
   const [savedPlants, setSavedPlants] = useState<SavedPlantItem[]>(initialPlants);
   const [savedProducts, setSavedProducts] = useState<SavedProductItem[]>(initialProducts);
@@ -117,9 +114,9 @@ export default function SavedDirectoryView({
   // If loading skeleton state
   if (loading) {
     return (
-      <div className="space-y-5 sm:space-y-6">
-        <div className="w-full h-52 rounded-[24px] bg-[#fcfbf7] border border-[#dcebe1] animate-pulse p-6" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-4.5">
+      <div className="space-y-4 sm:space-y-5">
+        <div className="w-full h-44 rounded-[26px] bg-[#0f2c20]/10 border border-[#e1eae4] animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <SavedCardSkeleton key={i} />
           ))}
@@ -131,7 +128,8 @@ export default function SavedDirectoryView({
   // If completely empty (no saved items at all)
   if (totalSaved === 0) {
     return (
-      <div className="space-y-6 py-4">
+      <div className="space-y-4 sm:space-y-5">
+        <SavedHero plantCount={0} productCount={0} guideCount={0} />
         <SavedEmptyState type="all" />
       </div>
     );
@@ -139,21 +137,14 @@ export default function SavedDirectoryView({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* 1. SAVED HERO (60% content / 40% mascot with true transparency) */}
+      {/* 1. SAVED HERO */}
       <SavedHero
         plantCount={plantCount}
         productCount={productCount}
         guideCount={guideCount}
       />
 
-      {/* 2. PERSONAL LIBRARY SUMMARY BAR */}
-      <SavedLibrarySummary
-        plantCount={plantCount}
-        productCount={productCount}
-        guideCount={guideCount}
-      />
-
-      {/* 3. THE 4 FILTER TABS: [ All ] [ Plants ] [ Products ] [ Guides ] & SEARCH */}
+      {/* 2. FILTER TABS & SEARCH */}
       <SavedFilters
         selectedCategory={selectedCategory}
         onSelectCategory={setSelectedCategory}
@@ -164,66 +155,38 @@ export default function SavedDirectoryView({
         guideCount={guideCount}
       />
 
-      {/* 4. SAVED ITEMS GRID (STRICTLY 3 PER ROW ON DESKTOP) */}
+      {/* 3. SAVED ITEMS CONTAINER */}
       {totalVisibleCount > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-4.5">
-          {/* Saved Plants */}
-          {showPlants &&
-            filteredPlants.map((plant, index) => (
-              <motion.div
-                key={`plant-${plant.id}`}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.25,
-                  delay: shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.25),
-                }}
-              >
+        <section className="w-full rounded-2xl bg-white border border-[#e1eae4] p-4 sm:p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {showPlants &&
+              filteredPlants.map((plant) => (
                 <SavedPlantCard
+                  key={`plant-${plant.id}`}
                   plant={plant}
                   onRemove={(id) => handleRemove("plant", id)}
                 />
-              </motion.div>
-            ))}
+              ))}
 
-          {/* Saved Commercial Products */}
-          {showProducts &&
-            filteredProducts.map((product, index) => (
-              <motion.div
-                key={`product-${product.id}`}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.25,
-                  delay: shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.25),
-                }}
-              >
+            {showProducts &&
+              filteredProducts.map((product) => (
                 <SavedProductCard
+                  key={`product-${product.id}`}
                   product={product}
                   onRemove={(id) => handleRemove("product", id)}
                 />
-              </motion.div>
-            ))}
+              ))}
 
-          {/* Saved Preparation Guides */}
-          {showGuides &&
-            filteredGuides.map((guide, index) => (
-              <motion.div
-                key={`guide-${guide.id}`}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.25,
-                  delay: shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.25),
-                }}
-              >
+            {showGuides &&
+              filteredGuides.map((guide) => (
                 <SavedGuideCard
+                  key={`guide-${guide.id}`}
                   guide={guide}
                   onRemove={(id) => handleRemove("guide", id)}
                 />
-              </motion.div>
-            ))}
-        </div>
+              ))}
+          </div>
+        </section>
       ) : hasSearch ? (
         <SavedEmptyState
           type="search"
@@ -238,10 +201,8 @@ export default function SavedDirectoryView({
         />
       )}
 
-      {/* 5. CONTINUE EXPLORING DISCOVERY BANNER */}
-      <div className="pt-2">
-        <SavedDiscoveryBanner />
-      </div>
+      {/* 4. DISCOVERY BANNER */}
+      <SavedDiscoveryBanner />
     </div>
   );
 }

@@ -2,11 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import {
-  WaveHand2DIcon,
-  LeafShield2DIcon,
-  Sparkle2DIcon,
-} from "./ProfileIcons2D";
+import { Calendar, Lock, Mail, ShieldCheck } from "lucide-react";
 
 interface ProfileHeroProps {
   displayName: string;
@@ -16,6 +12,15 @@ interface ProfileHeroProps {
   createdAt?: string | Date;
 }
 
+function toTitleCase(value: string): string {
+  return value
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export default function ProfileHero({
   displayName,
   firstName,
@@ -23,130 +28,105 @@ export default function ProfileHero({
   role = "Community Member",
   createdAt,
 }: ProfileHeroProps) {
+  const formattedName = toTitleCase(displayName || firstName || "Community Member");
   const initial = (firstName || displayName || "N").charAt(0).toUpperCase();
 
-  // Format member date if available
-  const memberSinceText = React.useMemo(() => {
+  const memberYear = React.useMemo(() => {
     if (!createdAt) return null;
     try {
       const d = new Date(createdAt);
       if (isNaN(d.getTime())) return null;
-      return `Member since ${d.getFullYear()}`;
+      return d.getFullYear();
     } catch {
       return null;
     }
   }, [createdAt]);
 
-  const greetingName = firstName || displayName.split(" ")[0] || "Friend";
-
   return (
-    <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#f2f8f4] via-[#faf8f2] to-[#edf6f0] border border-[#dcebe0] p-3.5 sm:p-5 shadow-xs">
-      {/* Soft botanical ambiance glow */}
+    <section className="relative w-full rounded-[26px] bg-gradient-to-br from-[#0a2319] via-[#103426] to-[#184a37] border border-emerald-900/70 ring-1 ring-inset ring-white/10 shadow-[0_18px_42px_-16px_rgba(10,35,25,0.48)] px-5 py-5 sm:px-6 sm:py-6 overflow-hidden">
+      {/* Subtle architectural dot pattern + ambient botanical light */}
       <div
-        className="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-emerald-200/30 blur-2xl pointer-events-none"
+        className="pointer-events-none absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.9) 1px, transparent 0)",
+          backgroundSize: "20px 20px",
+        }}
         aria-hidden="true"
       />
       <div
-        className="absolute -bottom-12 -left-12 w-48 h-48 rounded-full bg-amber-100/40 blur-2xl pointer-events-none"
+        className="pointer-events-none absolute -top-20 right-12 w-64 h-64 rounded-full bg-emerald-400/20 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -bottom-24 -left-10 w-56 h-56 rounded-full bg-amber-300/10 blur-3xl"
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5">
-        {/* Left Side: Context, Greeting & User Identity */}
-        <div className="flex-1 space-y-2.5 min-w-0">
-          {/* Header Row: Label & Mobile Welcome Bubble */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-emerald-200/80 shadow-2xs backdrop-blur-xs text-[#1e5c44]">
-              <LeafShield2DIcon size={14} />
-              <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[#1e5c44]">
-                My NaturAide
-              </span>
-            </div>
+      <div className="relative z-10 flex items-center justify-between gap-5">
+        {/* Left: Structured Membership Card Content */}
+        <div className="min-w-0 flex-1 space-y-4">
+          {/* Top Kicker Row */}
+          <div className="flex items-center justify-between sm:justify-start gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-emerald-100 text-[11px] font-semibold tracking-wide select-none">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>My NaturAide</span>
+            </span>
 
-            {/* Mobile-only compact speech bubble */}
-            <div className="md:hidden flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/90 border border-emerald-200/80 text-[10px] font-bold text-[#1e5c44] shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Welcome to your herbal space!</span>
-            </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-400/12 border border-emerald-300/20 text-[11px] font-semibold text-emerald-200 select-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>{role === "admin" ? "Administrator" : "Community Member"}</span>
+            </span>
           </div>
 
-          {/* Main Greeting & Minimal Subtitle */}
-          <div className="space-y-0.5">
-            <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-[#0f2c20] tracking-tight flex items-center gap-2">
-              <span>Hi, {greetingName}!</span>
-              <WaveHand2DIcon size={22} className="inline-block shrink-0 animate-bounce" />
-            </h1>
-            <p className="text-xs sm:text-[13px] text-[#486b5e] font-medium leading-snug">
-              Manage your profile, preferences, and personal herbal experience.
-            </p>
-          </div>
-
-          {/* Compact User Identity Bar */}
-          <div className="flex items-center gap-3 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-white/90 border border-[#ddeae1] shadow-2xs backdrop-blur-xs">
-            {/* Initials Avatar */}
+          {/* Identity Block */}
+          <div className="flex items-center gap-4 min-w-0">
             <div className="relative shrink-0">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-[#1e5c44] flex items-center justify-center text-white font-heading font-extrabold text-base sm:text-lg shadow-2xs border border-white">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-400/25 via-teal-400/15 to-white/5 border border-emerald-200/30 ring-4 ring-white/[0.04] flex items-center justify-center text-white font-heading font-black text-xl sm:text-2xl shadow-sm">
                 {initial}
               </div>
-              <div
-                className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center shadow-2xs"
-                title="Active Account"
-              >
-                <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-              </div>
+              <span
+                title="Active"
+                className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0e2d21]"
+              />
             </div>
 
-            {/* User Meta */}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-heading font-bold text-sm sm:text-base text-[#0f2c20] truncate">
-                  {displayName}
-                </h2>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[10px] sm:text-[11px] font-bold text-emerald-800">
-                  <Sparkle2DIcon size={11} />
-                  <span>{role === "admin" ? "Administrator" : "Community Member"}</span>
-                </span>
-              </div>
+            <div className="min-w-0 space-y-1">
+              <h1 className="font-heading font-black text-2xl sm:text-[26px] text-white tracking-tight leading-none truncate">
+                {formattedName}
+              </h1>
 
-              <div className="flex items-center gap-2 flex-wrap text-xs text-[#52796f] mt-0.5">
-                {email && (
-                  <span className="font-medium truncate max-w-[200px] sm:max-w-none">
-                    {email}
-                  </span>
-                )}
-                {email && memberSinceText && (
-                  <span className="text-[#a4c0b4] hidden sm:inline">•</span>
-                )}
-                {memberSinceText && (
-                  <span className="text-[11px] text-[#608072] font-semibold whitespace-nowrap">
-                    🌿 {memberSinceText}
-                  </span>
-                )}
-              </div>
+              {email && (
+                <p className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] text-emerald-100/80 font-medium truncate max-w-full">
+                  <Mail className="w-3.5 h-3.5 text-emerald-300/80 shrink-0" />
+                  <span className="truncate">{email}</span>
+                </p>
+              )}
             </div>
+          </div>
+
+          {/* Bottom Metadata Bar */}
+          <div className="pt-3.5 border-t border-white/10 flex items-center gap-4 sm:gap-6 flex-wrap text-[11px] font-semibold text-emerald-100/75">
+            {memberYear && (
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-emerald-300/80 shrink-0" />
+                <span>Since {memberYear}</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-emerald-300/80 shrink-0" />
+              <span>Private Profile</span>
+            </span>
           </div>
         </div>
 
-        {/* Right Side: Compact Mascot & Desktop Speech Bubble */}
-        <div className="shrink-0 flex flex-col items-center justify-center relative md:self-center">
-          {/* Desktop Speech Bubble */}
-          <div className="hidden md:flex relative mb-1.5 px-3 py-1 rounded-full bg-white/95 border border-emerald-200/90 shadow-2xs backdrop-blur-xs text-[11px] font-bold text-[#1e5c44] items-center gap-1.5 animate-fade-in">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-            <span>Welcome to your herbal space!</span>
-            {/* Bubble pointer */}
-            <div
-              className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-white border-b border-r border-emerald-200/90 rotate-45"
-              aria-hidden="true"
-            />
-          </div>
-
-          {/* Mascot Image with True Transparency */}
-          <div className="relative w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 flex items-center justify-center">
-            {/* Soft backdrop radial glow */}
-            <div
-              className="absolute inset-2 rounded-full bg-emerald-100/30 blur-lg pointer-events-none"
-              aria-hidden="true"
-            />
+        {/* Right: Framed Mascot */}
+        <div className="hidden sm:flex items-center justify-center relative shrink-0 pr-1">
+          <div
+            className="pointer-events-none absolute w-28 h-28 rounded-full bg-emerald-300/20 blur-2xl"
+            aria-hidden="true"
+          />
+          <div className="relative w-28 h-28 md:w-32 md:h-32 flex items-center justify-center">
             <Image
               src="/images/mascot-profile.png"
               alt="NaturAide Profile Mascot"
@@ -154,7 +134,7 @@ export default function ProfileHero({
               height={160}
               unoptimized
               priority
-              className="relative z-10 w-auto h-full max-h-28 sm:max-h-32 md:max-h-36 object-contain filter drop-shadow-[0_4px_10px_rgba(20,80,50,0.12)] select-none hover:scale-105 transition-transform duration-300"
+              className="relative z-10 w-auto h-full object-contain select-none pointer-events-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.32)]"
             />
           </div>
         </div>

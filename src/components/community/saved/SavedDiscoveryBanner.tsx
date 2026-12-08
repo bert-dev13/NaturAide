@@ -6,36 +6,35 @@ import { ArrowRight, Compass } from "lucide-react";
 
 export default function SavedDiscoveryBanner() {
   return (
-    <section className="rounded-2xl bg-gradient-to-r from-[#eaf5ee] via-[#f4faf6] to-[#fcfbf7] border border-[#d5e7dc] p-4 sm:p-5 shadow-2xs">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="space-y-1 text-center sm:text-left">
-          <div className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-emerald-800">
-            <Compass className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Discover Something New</span>
-          </div>
-          <h3 className="font-heading font-black text-base sm:text-lg text-[#0f2c20]">
-            Explore more Philippine medicinal plants
+    <section className="w-full rounded-2xl bg-white border border-[#e1eae4] px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+          <Compass className="w-4.5 h-4.5" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="font-heading font-extrabold text-sm text-[#0f2c20] tracking-tight">
+            Explore more herbal guides
           </h3>
-          <p className="text-xs text-[#52796f] max-w-md font-medium leading-relaxed">
-            Expand your personal herbal library with evidence-based traditional health remedies and safe-use information.
+          <p className="text-xs text-[#647d72] font-medium truncate">
+            Discover DOH medicinal plants and verified products.
           </p>
         </div>
+      </div>
 
-        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-          <Link
-            href="/community/herbal-guide"
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0f2c20] hover:bg-[#1a4b36] text-white text-xs font-black transition-all shadow-xs active:scale-95"
-          >
-            <span>Explore Plants</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <Link
-            href="/community/ask"
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#f6faf7] text-[#0f2c20] border border-[#dde6df] text-xs font-bold transition-all shadow-2xs active:scale-95"
-          >
-            <span>Ask NaturAide</span>
-          </Link>
-        </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <Link
+          href="/community/herbal-guide"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0f2c20] hover:bg-emerald-900 text-white text-xs font-extrabold transition-colors"
+        >
+          <span>Explore</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+        <Link
+          href="/community/ask"
+          className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#f4f8f5] hover:bg-[#e8f0ea] text-[#0f2c20] border border-[#e1eae4] text-xs font-bold transition-colors"
+        >
+          Ask NaturAide
+        </Link>
       </div>
     </section>
   );

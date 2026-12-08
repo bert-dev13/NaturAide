@@ -2,14 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
-import { BookmarkCheck, Loader2 } from "lucide-react";
+import { ArrowUpRight, BookmarkCheck, CheckCircle2, Loader2 } from "lucide-react";
 import RecordImage from "@/components/community/RecordImage";
-import {
-  VerifiedSealBadge2DIcon,
-  CardArrow2DIcon,
-  AllPlants2DIcon,
-} from "../plants/PlantsIcons2D";
 import { SavedPlantItem } from "./types";
 
 interface SavedPlantCardProps {
@@ -18,7 +12,6 @@ interface SavedPlantCardProps {
 }
 
 export default function SavedPlantCard({ plant, onRemove }: SavedPlantCardProps) {
-  const shouldReduceMotion = useReducedMotion();
   const [removing, setRemoving] = useState(false);
 
   const handleRemove = async (e: React.MouseEvent) => {
@@ -35,98 +28,71 @@ export default function SavedPlantCard({ plant, onRemove }: SavedPlantCardProps)
   };
 
   return (
-    <motion.div
-      whileHover={
-        shouldReduceMotion
-          ? {}
-          : {
-              y: -4,
-              transition: { type: "spring", stiffness: 350, damping: 24 },
-            }
-      }
-      className="group rounded-2xl bg-white border border-[#dde6df] hover:border-emerald-400 shadow-[0_2px_10px_-2px_rgba(15,44,32,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(5,150,105,0.16)] transition-all duration-200 overflow-hidden flex flex-col justify-between"
+    <Link
+      href={`/community/plants/${plant.slug || plant.id}`}
+      className="group flex flex-col rounded-xl bg-[#fafcf9] hover:bg-white border border-[#e6eee8] hover:border-emerald-300 transition-colors duration-150 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
     >
-      {/* 1. Plant Photograph Area */}
-      <div className="relative h-36 sm:h-40 w-full bg-[#edf2ee] overflow-hidden">
+      {/* Plant Photo */}
+      <div className="relative h-36 w-full bg-[#eef4f0] overflow-hidden">
         <RecordImage
           kind="plant"
           src={plant.imageUrl}
           alt={plant.commonName}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 380px"
-          className="object-cover group-hover:scale-105 transition-transform duration-400 ease-out"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"
+          className="object-cover group-hover:scale-105 transition-transform duration-300"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0f2c20]/90 via-[#0f2c20]/20 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent pointer-events-none" />
 
-        {/* Top-Left: 2D Verified Seal Badge */}
         <div className="absolute top-2.5 left-2.5 z-10">
-          <span
-            title="Recognized Philippine medicinal plant"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider shadow-2xs border border-emerald-400/30"
-          >
-            <VerifiedSealBadge2DIcon className="w-3 h-3" />
-            <span>Verified</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0c261c]/85 backdrop-blur-sm text-emerald-100 text-[10px] font-bold">
+            <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+            <span>PITAHC</span>
           </span>
         </div>
 
-        {/* Top-Right: Warm Gold Active Bookmark Button with Unsave Feedback */}
-        <motion.button
+        <button
           type="button"
           onClick={handleRemove}
           disabled={removing}
-          whileTap={shouldReduceMotion ? {} : { scale: 0.85 }}
-          whileHover={shouldReduceMotion ? {} : { scale: 1.08 }}
           aria-label={`Remove ${plant.commonName} from saved items`}
-          title={`Remove ${plant.commonName} from saved items`}
-          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center bg-amber-400 hover:bg-amber-500 text-amber-950 ring-2 ring-white/90 shadow-xs cursor-pointer transition-all active:scale-90"
+          title={`Remove ${plant.commonName}`}
+          className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full flex items-center justify-center bg-amber-400 hover:bg-amber-500 text-amber-950 transition-colors cursor-pointer"
         >
           {removing ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-950" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
-            <BookmarkCheck className="w-4 h-4 fill-amber-950 text-amber-950" />
+            <BookmarkCheck className="w-3.5 h-3.5 fill-amber-950" />
           )}
-        </motion.button>
+        </button>
 
-        {/* Bottom plant name & scientific watermark */}
-        <div className="absolute bottom-2.5 left-3 right-3 z-10 text-white drop-shadow-sm space-y-0.5">
-          <h3 className="font-heading font-black text-base sm:text-lg tracking-tight uppercase leading-none group-hover:text-emerald-200 transition-colors truncate">
+        <div className="absolute bottom-2.5 left-3 right-3 z-10 text-white">
+          <h3 className="font-heading font-black text-base tracking-tight leading-tight truncate">
             {plant.commonName}
           </h3>
-          <p className="text-[11px] text-emerald-100/90 italic truncate font-medium">
-            {plant.scientificName}
-          </p>
+          {plant.scientificName && (
+            <p className="text-[11px] text-emerald-100/90 italic truncate">
+              {plant.scientificName}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* 2. Compact Content Body */}
-      <div className="p-3 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-        <div className="space-y-1.5">
-          {/* Category Chip */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border border-emerald-200/80 bg-emerald-50 text-emerald-950 shadow-2xs">
-              <AllPlants2DIcon className="w-3 h-3" />
-              <span>{plant.category || "Medicinal Herb"}</span>
-            </span>
-          </div>
-
-          {/* Minimal 1-Line Traditional Use */}
-          <p className="text-xs text-[#52796f] line-clamp-1 font-medium leading-relaxed">
-            {plant.simpleUse || "Recognized Philippine traditional remedy."}
+      {/* Minimal Body */}
+      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+        <div className="space-y-1">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 truncate">
+            {plant.category || "Medicinal Herb"}
+          </span>
+          <p className="text-xs text-[#4f675d] line-clamp-2 leading-relaxed font-medium">
+            {plant.simpleUse || "Documented Philippine medicinal plant reference."}
           </p>
         </div>
 
-        {/* 3. Footer Action Link */}
-        <div className="pt-2 border-t border-[#edf2ee]">
-          <Link
-            href={`/community/plants/${plant.slug || plant.id}`}
-            className="flex items-center justify-between text-xs font-black text-[#0f2c20] group-hover:text-emerald-800 transition-colors py-0.5 group/btn"
-          >
-            <span>View Plant</span>
-            <div className="flex items-center gap-1 transition-transform group-hover/btn:translate-x-1 duration-200">
-              <CardArrow2DIcon className="w-3.5 h-3.5" />
-            </div>
-          </Link>
+        <div className="pt-2 border-t border-[#edf2ee] flex items-center justify-between text-xs font-bold text-[#0f2c20] group-hover:text-emerald-800 transition-colors">
+          <span>Explore</span>
+          <ArrowUpRight className="w-3.5 h-3.5 text-[#7c978b] group-hover:text-emerald-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
         </div>
       </div>
-    </motion.div>
+    </Link>
   );
 }

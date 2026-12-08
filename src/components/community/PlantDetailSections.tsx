@@ -3,27 +3,25 @@
 import React, { useState } from "react";
 import RecordImage from "@/components/community/RecordImage";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  ExternalLink,
-  ChevronDown,
-  Loader2,
+  ArrowUpRight,
+  BookOpen,
   CheckCircle2,
-  AlertTriangle,
-  Bot,
+  ChevronDown,
+  ExternalLink,
+  FlaskConical,
+  Leaf,
+  Loader2,
+  ShieldAlert,
   Sparkles,
 } from "lucide-react";
 import RelatedProductsSection, { RelatedProductItem } from "@/components/community/RelatedProductsSection";
 import { toastSuccess } from "@/lib/toast";
-import {
-  Plant2DIcon,
-  TeaCup2DIcon,
-  MicroscopeEvidence2DIcon,
-  ShieldAlert2DIcon,
-  LeafShield2DIcon,
-  Bookmark2DIcon,
-} from "./CommunityIcons2D";
+import { Bookmark2DIcon } from "./CommunityIcons2D";
 
 export interface PlantDetailSectionsProps {
   plant: {
@@ -102,6 +100,16 @@ export interface PlantDetailSectionsProps {
   }>;
 }
 
+interface UnifiedCitation {
+  id: string;
+  title: string;
+  authorsOrOrg?: string;
+  year?: number;
+  journalOrSource?: string;
+  badge: string;
+  url?: string;
+}
+
 export default function PlantDetailSections({
   plant,
   guide,
@@ -110,11 +118,11 @@ export default function PlantDetailSections({
   preparations = [],
   preparationReferences = [],
 }: PlantDetailSectionsProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [isSaved, setIsSaved] = useState(plant.isSaved);
   const [saving, setSaving] = useState(false);
-  // Progressive disclosure toggle states
   const [showMoreInfo, setShowMoreInfo] = useState(false);
-  const [showAllReferences, setShowAllReferences] = useState(false);
+  const [showReferences, setShowReferences] = useState(false);
 
   const handleToggleSave = async () => {
     setSaving(true);
@@ -136,7 +144,7 @@ export default function PlantDetailSections({
     }
   };
 
-  // Extract Documented Uses chips
+  // Extract Documented Uses
   const documentedUsesList = React.useMemo(() => {
     const list: Array<{ title: string; desc: string }> = [];
     if (guide?.documented_uses?.trim()) {
@@ -182,73 +190,68 @@ export default function PlantDetailSections({
     return list.slice(0, 5);
   }, [guide, plant.category, plant.simpleUse]);
 
-  // Categorize References dynamically from MySQL
-  const refCategories = React.useMemo(() => {
-    const groups: {
-      human: typeof references;
-      lab: typeof references;
-      reviews: typeof references;
-      official: Array<{
-        id: string;
-        title: string;
-        organization_or_authors: string;
-        publication_year: number;
-        source_url: string;
-        source_type: string;
-      }>;
-      preparation: typeof preparationReferences;
-    } = {
-      human: [],
-      lab: [],
-      reviews: [],
-      official: [],
-      preparation: [],
+  // Unified list of ALL verified citations (official monograph + scientific references + preparation references)
+  const allVerifiedCitations = React.useMemo<UnifiedCitation[]>(() => {
+    const list: UnifiedCitation[] = [];
+    const seen = new Set<string>();
+
+    const pushUnique = (item: UnifiedCitation) => {
+      const key = item.title.trim().toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      list.push(item);
     };
 
-    groups.official.push({
-      id: "official-authority",
-      title: `${plant.source_organization || "Philippine Institute of Traditional and Alternative Health Care (PITAHC)"} Official Monograph`,
-      organization_or_authors: "Republic of the Philippines Department of Health (DOH) & PITAHC",
-      publication_year: 2026,
-      source_url: plant.source_url || "https://pitahc.gov.ph/herbs-directory/",
-      source_type: "GOVERNMENT_AUTHORITY",
+    // 1. Official PITAHC / DOH Monograph
+    pushUnique({
+      id: "official-monograph",
+      title: `${
+        plant.source_organization ||
+        "Philippine Institute of Traditional and Alternative Health Care (PITAHC)"
+      } Official Monograph`,
+      authorsOrOrg: "Department of Health (DOH) & PITAHC",
+      year: 2026,
+      badge: "Official Monograph",
+      url: plant.source_url || "https://pitahc.gov.ph/herbs-directory/",
     });
 
+    // 2. Verified Scientific References
     references.forEach((r) => {
-      const st = (r.studyType || "").toLowerCase();
-      if (
-        st.includes("clinical") ||
-        st.includes("human") ||
-        st.includes("trial") ||
-        st.includes("randomized")
-      ) {
-        groups.human.push(r);
-      } else if (
-        st.includes("review") ||
-        st.includes("systematic") ||
-        st.includes("meta-analysis")
-      ) {
-        groups.reviews.push(r);
-      } else {
-        groups.lab.push(r);
-      }
+      pushUnique({
+        id: `sci-${r.id}`,
+        title: r.title,
+        authorsOrOrg: r.authors,
+        year: r.year,
+        journalOrSource: r.journalSource,
+        badge: r.studyType || "Scientific Study",
+        url: r.doiOrUrl || (r.doi ? `https://doi.org/${r.doi}` : undefined),
+      });
     });
 
+    // 3. Preparation References
     preparationReferences.forEach((pr) => {
-      groups.preparation.push(pr);
+      const formattedType = (pr.source_type || "Preparation Reference")
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      pushUnique({
+        id: `prep-${pr.id}`,
+        title: pr.source_title,
+        authorsOrOrg: pr.organization_or_authors,
+        year: pr.publication_year,
+        journalOrSource: pr.doi_or_pmid,
+        badge: formattedType,
+        url: pr.source_url,
+      });
     });
 
-    return groups;
+    return list;
   }, [references, preparationReferences, plant.source_organization, plant.source_url]);
 
-  const totalVerifiedSources =
-    refCategories.official.length +
-    refCategories.human.length +
-    refCategories.lab.length +
-    refCategories.reviews.length +
-    refCategories.preparation.length;
+  const totalVerifiedSources = allVerifiedCitations.length;
 
-  // Extract top verified precautions
+  // Top verified precautions
   const topPrecautions = React.useMemo(() => {
     const items: string[] = [];
 
@@ -279,7 +282,6 @@ export default function PlantDetailSections({
     return items.slice(0, 4);
   }, [guide, plant.safetyNote]);
 
-  // Concise overview text
   const quickOverviewText = React.useMemo(() => {
     if (guide?.about?.trim()) {
       const sentences = guide.about
@@ -291,503 +293,578 @@ export default function PlantDetailSections({
     return plant.simpleUse || "Documented Philippine medicinal plant validated for community health.";
   }, [guide, plant.simpleUse]);
 
-  const primaryPlantPart = plant.plant_parts_used || (preparations[0]?.plant_part_used) || "Leaves";
-
-  const displayedReferences = showAllReferences ? references : references.slice(0, 3);
+  const primaryPlantPart = plant.plant_parts_used || preparations[0]?.plant_part_used || "Leaves";
+  const hasSynonymsOrLocal = Boolean(plant.botanical_synonyms || plant.local_names);
 
   return (
-    <div className="min-h-screen bg-[#faf9f5] text-[#0f2c20] pb-28">
-      {/* Top sticky app navigation bar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#dde6df]/80 px-4 py-2.5 transition-all">
+    <div className="min-h-screen bg-[#faf9f5] text-[#0f2c20] pb-24">
+      {/* Top Sticky Bar */}
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-[#0a2319]/95 via-[#103426]/95 to-[#154232]/95 backdrop-blur-md border-b border-emerald-800/60 shadow-[0_6px_20px_-8px_rgba(10,35,25,0.45)] px-4 py-2.5">
         <div className="w-full max-w-4xl mx-auto flex items-center justify-between gap-2">
-          {/* Back Button */}
           <Link
             href="/community/herbal-guide"
-            className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full bg-[#faf9f5] hover:bg-emerald-50 active:scale-95 text-xs font-extrabold text-[#1e5c44] border border-[#dde6df] transition-all shadow-2xs"
+            className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/18 text-xs font-bold text-emerald-50 border border-white/15 transition-colors"
             aria-label="Back to Herbal Guide"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-emerald-700" />
+            <ArrowLeft className="w-3.5 h-3.5 text-emerald-300" />
             <span>Herbal Guide</span>
           </Link>
 
-          {/* Plant Name in app header */}
-          <span className="font-heading font-black text-sm text-[#0f2c20] truncate max-w-[180px] uppercase tracking-wide">
-            {plant.commonName}
-          </span>
-
-          {/* Bookmark Button in Top Right */}
-          <div className="relative">
-            <button
-              onClick={handleToggleSave}
-              disabled={saving}
-              aria-label={isSaved ? "Saved in My Guide" : "Save to My Guide"}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer shadow-2xs ${
-                isSaved
-                  ? "bg-amber-100 text-amber-900 border border-amber-300 shadow-xs"
-                  : "bg-white border border-[#dde6df] text-[#0f2c20] hover:bg-emerald-50"
-              }`}
-            >
-              {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-              ) : (
-                <Bookmark2DIcon size={18} isSaved={isSaved} />
-              )}
-            </button>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+            <span className="font-heading font-black text-sm text-white truncate max-w-[180px] tracking-tight">
+              {plant.commonName}
+            </span>
           </div>
+
+          <motion.button
+            type="button"
+            whileHover={shouldReduceMotion ? {} : { scale: 1.05 }}
+            whileTap={shouldReduceMotion ? {} : { scale: 0.93 }}
+            onClick={handleToggleSave}
+            disabled={saving}
+            aria-label={isSaved ? "Saved in My Guide" : "Save to My Guide"}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer border ${
+              isSaved
+                ? "bg-amber-400/20 text-amber-300 border-amber-300/40"
+                : "bg-white/10 border-white/15 text-emerald-50 hover:bg-white/18"
+            }`}
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-300" />
+            ) : (
+              <Bookmark2DIcon size={17} isSaved={isSaved} />
+            )}
+          </motion.button>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-6">
-        {/* ================================================== */}
-        {/* 1. PLANT HERO SECTION                              */}
-        {/* ================================================== */}
-        <section className="rounded-3xl bg-white border border-[#dde6df] overflow-hidden shadow-xs relative">
-          {/* Large plant photograph */}
-          <div className="relative h-64 sm:h-80 w-full bg-[#edf2ee] overflow-hidden">
+      {/* Main Content */}
+      <main className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-4 sm:space-y-5">
+        {/* 1. COMPACT PLANT HERO */}
+        <motion.section
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-white border border-[#d9e7de] overflow-hidden shadow-[0_8px_28px_-14px_rgba(15,44,32,0.16)]"
+        >
+          <div className="relative h-44 sm:h-52 w-full bg-[#eef4f0] overflow-hidden group">
             <RecordImage
               kind="plant"
               src={plant.imageUrl}
               alt={plant.commonName}
               priority
-              sizes="(max-width: 640px) 100vw, 768px"
-              className="object-cover w-full h-full transition-transform duration-500 hover:scale-105"
+              sizes="(max-width: 640px) 100vw, 896px"
+              className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-700 ease-out"
             />
-            {/* Subtle gradient overlay for readability without covering photograph */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#071f16]/90 via-[#0c2d20]/30 to-transparent" />
 
-            {/* Small trust indicator badge top-left */}
-            <div className="absolute top-4 left-4 flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-emerald-900/90 backdrop-blur-md text-white text-[11px] font-extrabold shadow-sm flex items-center gap-1.5 border border-emerald-500/40">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                <span>Recognized medicinal plant reference</span>
+            <div className="absolute top-3 left-3.5">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-950/85 backdrop-blur-md text-emerald-100 text-[10px] font-bold border border-emerald-400/30">
+                <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+                <span>PITAHC Reference</span>
               </span>
             </div>
 
-            {/* Bottom Title Overlay */}
-            <div className="absolute bottom-4 left-4 right-4 text-white space-y-1">
-              <span className="inline-block px-2.5 py-0.5 rounded-md bg-white/20 backdrop-blur-md text-emerald-200 text-xs font-bold uppercase tracking-wider mb-1">
+            <div className="absolute bottom-3 left-4 right-4 text-white space-y-0.5">
+              <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-400/20 backdrop-blur-sm border border-emerald-300/25 text-[10px] font-bold uppercase tracking-wider text-emerald-200 mb-0.5">
                 {plant.category}
               </span>
-              <h1 className="font-heading font-black text-2xl sm:text-4xl tracking-tight uppercase leading-tight drop-shadow-md">
+              <h1 className="font-heading font-black text-xl sm:text-2xl tracking-tight leading-tight">
                 {plant.commonName}
               </h1>
-              <p className="text-emerald-100/90 italic text-sm sm:text-base font-medium drop-shadow-sm">
+              <p className="text-emerald-100/90 italic text-xs font-medium">
                 {plant.scientificName}
               </p>
             </div>
           </div>
 
-          {/* Ask Assistant Banner inside Hero */}
-          <div className="p-3.5 sm:p-4 bg-gradient-to-r from-emerald-50 via-[#faf9f5] to-teal-50 border-t border-[#dde6df]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0 shadow-2xs">
-                <Bot className="w-5 h-5 text-emerald-700" />
+          {/* Vibrant Deep-Botanical AI Strip */}
+          <div className="px-4 py-2.5 bg-gradient-to-r from-[#0c281d] via-[#134231] to-[#11423e] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
+                <Sparkles className="w-3.5 h-3.5" />
               </div>
-              <div>
-                <p className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
-                  Have a question about {plant.commonName}?
-                </p>
-                <p className="text-[11px] text-[#52796f]">
-                  Ask our evidence-grounded herbal assistant
-                </p>
-              </div>
+              <p className="text-xs font-semibold text-emerald-50 truncate">
+                Have a question about <span className="font-bold text-white">{plant.commonName}</span>?
+              </p>
             </div>
 
-            <Link
-              href={`/community/ask?plant=${plant.id}`}
-              className="px-4 py-2 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs active:scale-95 transition-all shrink-0"
+            <motion.div
+              whileHover={shouldReduceMotion ? {} : { scale: 1.03 }}
+              whileTap={shouldReduceMotion ? {} : { scale: 0.96 }}
+              className="shrink-0"
             >
-              <span>Ask NaturAide</span>
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            </Link>
+              <Link
+                href={`/community/ask?plant=${plant.id}`}
+                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-[#0f2c20] text-[11px] font-extrabold transition-colors"
+              >
+                <span>Ask NaturAide</span>
+                <ArrowRight className="w-3 h-3 text-emerald-700" />
+              </Link>
+            </motion.div>
           </div>
-        </section>
+        </motion.section>
 
-        {/* ================================================== */}
-        {/* 2. PLANT QUICK INFORMATION (4 Illustrated Anchors)  */}
-        {/* ================================================== */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <a
-            href="#documented-uses"
-            className="p-3.5 rounded-2xl bg-white border border-[#dde6df] hover:border-emerald-300 shadow-2xs transition-all flex flex-col justify-between group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-800 mb-2 group-hover:scale-110 transition-transform">
-              <Plant2DIcon size={20} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#719184] block">
-                Primary Use
-              </span>
-              <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
-                {plant.category}
-              </p>
-            </div>
-          </a>
+        {/* 2. COLOR-CODED 4-CELL ANCHOR STRIP */}
+        <motion.section
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.06, ease: "easeOut" }}
+          className="w-full rounded-2xl bg-white border border-[#dce7e0] overflow-hidden"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#e8f0ea]">
+            <a
+              href="#documented-uses"
+              className="group relative bg-white hover:bg-emerald-50/70 p-3.5 flex items-center gap-2.5 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Leaf className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Primary Use
+                </span>
+                <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
+                  {plant.category}
+                </p>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500/70 group-hover:text-emerald-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+            </a>
 
-          <a
-            href="#preparation"
-            className="p-3.5 rounded-2xl bg-white border border-[#dde6df] hover:border-amber-300 shadow-2xs transition-all flex flex-col justify-between group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-800 mb-2 group-hover:scale-110 transition-transform">
-              <TeaCup2DIcon size={20} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#719184] block">
-                Preparation
-              </span>
-              <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
-                {preparations.length === 1 ? "1 Method" : `${preparations.length || 1} Methods`}
-              </p>
-            </div>
-          </a>
+            <a
+              href="#preparation"
+              className="group relative bg-white hover:bg-amber-50/70 p-3.5 flex items-center gap-2.5 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-xl bg-amber-100/80 text-amber-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  Preparation
+                </span>
+                <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
+                  {preparations.length === 1 ? "1 Method" : `${preparations.length || 1} Methods`}
+                </p>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-amber-500/70 group-hover:text-amber-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+            </a>
 
-          <a
-            href="#safety"
-            className="p-3.5 rounded-2xl bg-white border border-[#dde6df] hover:border-rose-300 shadow-2xs transition-all flex flex-col justify-between group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800 mb-2 group-hover:scale-110 transition-transform">
-              <ShieldAlert2DIcon size={20} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#719184] block">
-                Precautions
-              </span>
-              <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
-                Safety Notes
-              </p>
-            </div>
-          </a>
+            <a
+              href="#safety"
+              className="group relative bg-white hover:bg-rose-50/60 p-3.5 flex items-center gap-2.5 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-xl bg-rose-100/80 text-rose-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <ShieldAlert className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                  Precautions
+                </span>
+                <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
+                  Safety Notes
+                </p>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-rose-500/70 group-hover:text-rose-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+            </a>
 
-          <a
-            href="#evidence"
-            className="p-3.5 rounded-2xl bg-white border border-[#dde6df] hover:border-purple-300 shadow-2xs transition-all flex flex-col justify-between group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-800 mb-2 group-hover:scale-110 transition-transform">
-              <MicroscopeEvidence2DIcon size={20} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#719184] block">
-                Evidence
-              </span>
-              <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5">
-                {totalVerifiedSources} Verified
-              </p>
-            </div>
-          </a>
-        </section>
+            <a
+              href="#evidence"
+              onClick={() => setShowReferences(true)}
+              className="group relative bg-white hover:bg-teal-50/70 p-3.5 flex items-center gap-2.5 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-xl bg-teal-100/80 text-teal-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <FlaskConical className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  Evidence
+                </span>
+                <p className="font-heading font-extrabold text-xs text-[#0f2c20] truncate mt-0.5 tabular-nums">
+                  {totalVerifiedSources} Verified
+                </p>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-teal-500/70 group-hover:text-teal-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+            </a>
+          </div>
+        </motion.section>
 
-        {/* ================================================== */}
-        {/* 3. PLANT OVERVIEW (About Lagundi)                  */}
-        {/* ================================================== */}
-        <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#dde6df] shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <LeafShield2DIcon size={22} />
-            <h2 className="font-heading font-black text-lg sm:text-xl text-[#0f2c20]">
+        {/* 3. ABOUT SECTION */}
+        <motion.section
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-white border border-[#dce7e0] overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 border-b border-emerald-100/90 bg-gradient-to-r from-emerald-50/80 via-emerald-50/25 to-white flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <Leaf className="w-4 h-4" />
+            </div>
+            <h2 className="font-heading font-black text-sm sm:text-base text-[#0f2c20] tracking-tight">
               About {plant.commonName}
             </h2>
           </div>
 
-          <p className="text-sm text-[#3d5a4d] leading-relaxed font-medium">
-            {quickOverviewText}
-          </p>
+          <div className="p-4 sm:p-5 space-y-4">
+            <p className="text-xs sm:text-sm text-[#355246] leading-relaxed font-medium">
+              {quickOverviewText}
+            </p>
 
-          {/* Structured Botanical Metadata Area */}
-          <div className="pt-2 border-t border-[#f0f4f1] space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-                <span className="text-[10px] font-bold text-[#719184] uppercase block">
-                  Plant Part Commonly Used
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="px-3.5 py-3 rounded-xl bg-emerald-50/50 border border-emerald-200/60">
+                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">
+                  Plant Part Used
                 </span>
-                <p className="font-heading font-bold text-[#0f2c20] text-sm mt-0.5">
+                <p className="font-heading font-bold text-[#0f2c20] text-xs sm:text-sm mt-0.5">
                   {primaryPlantPart}
                 </p>
               </div>
 
-              <div className="p-3 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1]">
-                <span className="text-[10px] font-bold text-[#719184] uppercase block">
-                  Authoritative Monograph Source
+              <div className="px-3.5 py-3 rounded-xl bg-teal-50/50 border border-teal-200/60">
+                <span className="text-[10px] font-bold text-teal-700 uppercase tracking-wider block">
+                  Monograph Source
                 </span>
-                <p className="font-heading font-bold text-[#0f2c20] text-sm mt-0.5 truncate">
-                  {plant.source_organization || "PITAHC / DOH Traditional Medicine"}
+                <p className="font-heading font-bold text-[#0f2c20] text-xs sm:text-sm mt-0.5 truncate">
+                  {plant.source_organization || "PITAHC / DOH"}
                 </p>
               </div>
             </div>
 
-            {/* Toggle for Synonyms & Vernacular Names */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowMoreInfo((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-900 cursor-pointer transition-colors"
-              >
-                <span>{showMoreInfo ? "Hide botanical details" : "Botanical synonyms & regional names"}</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${showMoreInfo ? "rotate-180" : ""}`} />
-              </button>
+            {hasSynonymsOrLocal && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowMoreInfo((prev) => !prev)}
+                  aria-expanded={showMoreInfo}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 text-xs font-bold text-emerald-900 border border-emerald-200/70 cursor-pointer transition-colors"
+                >
+                  <span>
+                    {showMoreInfo ? "Hide synonyms & regional names" : "Synonyms & regional names"}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      showMoreInfo ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-              {showMoreInfo && (
-                <div className="mt-2.5 p-3.5 rounded-2xl bg-[#faf9f5] border border-[#dde6df] space-y-2 text-xs">
-                  {plant.botanical_synonyms && (
-                    <div>
-                      <span className="text-[10px] font-bold text-[#719184] uppercase block">
-                        Botanical Synonyms
-                      </span>
-                      <p className="text-[#0f2c20] italic">{plant.botanical_synonyms}</p>
-                    </div>
+                <AnimatePresence initial={false}>
+                  {showMoreInfo && (
+                    <motion.div
+                      initial={shouldReduceMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-2.5 p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/60 space-y-2 text-xs">
+                        {plant.botanical_synonyms && (
+                          <div>
+                            <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">
+                              Botanical Synonyms
+                            </span>
+                            <p className="text-[#0f2c20] italic mt-0.5">{plant.botanical_synonyms}</p>
+                          </div>
+                        )}
+                        {plant.local_names && (
+                          <div>
+                            <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">
+                              Local / Regional Names
+                            </span>
+                            <p className="text-[#0f2c20] mt-0.5">{plant.local_names}</p>
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
                   )}
-                  {plant.local_names && (
-                    <div>
-                      <span className="text-[10px] font-bold text-[#719184] uppercase block">
-                        Local / Regional Names
-                      </span>
-                      <p className="text-[#0f2c20]">{plant.local_names}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                </AnimatePresence>
+              </div>
+            )}
           </div>
-        </section>
+        </motion.section>
 
-        {/* ================================================== */}
-        {/* 4. DOCUMENTED USES                                 */}
-        {/* ================================================== */}
-        <section id="documented-uses" className="p-5 sm:p-6 rounded-3xl bg-white border border-[#dde6df] shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <Plant2DIcon size={22} />
-            <div>
-              <h2 className="font-heading font-black text-lg sm:text-xl text-[#0f2c20]">
+        {/* 4. DOCUMENTED USES */}
+        <motion.section
+          id="documented-uses"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-white border border-[#dce7e0] overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 border-b border-emerald-100/90 bg-gradient-to-r from-teal-50/75 via-emerald-50/30 to-white flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <h2 className="font-heading font-black text-sm sm:text-base text-[#0f2c20] tracking-tight">
                 Documented Uses
               </h2>
-              <p className="text-xs text-[#52796f]">
-                Traditional applications and evidence-recognized indications
-              </p>
             </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-teal-100/80 text-teal-900 text-[10px] font-extrabold tabular-nums">
+              {documentedUsesList.length}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {documentedUsesList.map((item, idx) => (
-              <div
+              <motion.div
                 key={idx}
-                className="p-3.5 rounded-2xl bg-[#f7faf8] border border-[#e2ece5] flex items-start gap-3"
+                whileHover={shouldReduceMotion ? {} : { y: -2 }}
+                transition={{ duration: 0.16 }}
+                className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-50/50 to-white border border-emerald-200/60 hover:border-emerald-300 flex items-start gap-3 transition-colors"
               >
-                <div className="w-8 h-8 rounded-xl bg-emerald-100/80 flex items-center justify-center text-emerald-800 shrink-0 font-heading font-black text-xs">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shrink-0 font-heading font-black text-xs">
                   {idx + 1}
-                </div>
-                <div>
-                  <h3 className="font-heading font-extrabold text-sm text-[#0f2c20]">
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
                     {item.title}
                   </h3>
-                  <p className="text-xs text-[#52796f] mt-0.5">
+                  <p className="text-xs text-[#4b6a5e] mt-0.5 leading-relaxed">
                     {item.desc}
                   </p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
-        </section>
+        </motion.section>
 
-        {/* ================================================== */}
-        {/* 5. PREPARATION (How It Is Traditionally Prepared)   */}
-        {/* ================================================== */}
-        <section id="preparation" className="p-5 sm:p-6 rounded-3xl bg-white border border-[#dde6df] shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <TeaCup2DIcon size={22} />
-              <div>
-                <h2 className="font-heading font-black text-lg sm:text-xl text-[#0f2c20]">
-                  How It Is Traditionally Prepared
-                </h2>
-                <p className="text-xs text-[#52796f]">
-                  Documented traditional preparation guidelines
-                </p>
+        {/* 5. TRADITIONAL PREPARATION */}
+        <motion.section
+          id="preparation"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-white border border-[#dce7e0] overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 border-b border-amber-100/90 bg-gradient-to-r from-amber-50/75 via-emerald-50/20 to-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
               </div>
+              <h2 className="font-heading font-black text-sm sm:text-base text-[#0f2c20] tracking-tight truncate">
+                Traditional Preparation
+              </h2>
             </div>
 
             <Link
               href={`/community/plants/${plant.slug}/preparation`}
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-extrabold text-emerald-800 hover:text-emerald-900"
+              className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-900 hover:text-[#0f2c20] transition-colors shrink-0"
             >
-              <span>Full Preparation Guide</span>
+              <span>Full guide</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* 4 Illustrated Steps */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1] space-y-1">
-              <span className="text-[11px] font-black text-emerald-700 block">01</span>
-              <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-px bg-[#edf2ee]">
+            <div className="bg-white hover:bg-emerald-50/40 p-4 space-y-1.5 transition-colors">
+              <span className="inline-flex px-2 py-0.5 rounded-md bg-emerald-100/80 text-emerald-800 text-[10px] font-black">
+                01
+              </span>
+              <h4 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
                 Prepare
               </h4>
-              <p className="text-xs text-[#52796f]">
-                Wash fresh or dried {primaryPlantPart.toLowerCase()} thoroughly under clean running water.
+              <p className="text-xs text-[#52796f] leading-relaxed">
+                Wash fresh or dried {primaryPlantPart.toLowerCase()} thoroughly.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1] space-y-1">
-              <span className="text-[11px] font-black text-emerald-700 block">02</span>
-              <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
+            <div className="bg-white hover:bg-teal-50/40 p-4 space-y-1.5 transition-colors">
+              <span className="inline-flex px-2 py-0.5 rounded-md bg-teal-100/80 text-teal-800 text-[10px] font-black">
+                02
+              </span>
+              <h4 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
                 Measure
               </h4>
-              <p className="text-xs text-[#52796f]">
-                Measure documented quantity (e.g. 1 glass fresh leaves to 2 glasses water).
+              <p className="text-xs text-[#52796f] leading-relaxed">
+                Measure documented quantity as guided.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1] space-y-1">
-              <span className="text-[11px] font-black text-emerald-700 block">03</span>
-              <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
+            <div className="bg-white hover:bg-amber-50/40 p-4 space-y-1.5 transition-colors">
+              <span className="inline-flex px-2 py-0.5 rounded-md bg-amber-100/80 text-amber-800 text-[10px] font-black">
+                03
+              </span>
+              <h4 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
                 Boil / Steep
               </h4>
-              <p className="text-xs text-[#52796f]">
-                Boil uncovered for 15 minutes, then cool and strain the decoction.
+              <p className="text-xs text-[#52796f] leading-relaxed">
+                Simmer uncovered for 15 minutes, cool, and strain.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1] space-y-1">
-              <span className="text-[11px] font-black text-emerald-700 block">04</span>
-              <h4 className="font-heading font-extrabold text-sm text-[#0f2c20]">
-                Use as Documented
+            <div className="bg-white hover:bg-emerald-50/40 p-4 space-y-1.5 transition-colors">
+              <span className="inline-flex px-2 py-0.5 rounded-md bg-emerald-100/80 text-emerald-800 text-[10px] font-black">
+                04
+              </span>
+              <h4 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20]">
+                Apply / Use
               </h4>
-              <p className="text-xs text-[#52796f]">
-                Consume within 24 hours as traditionally recommended by health guides.
+              <p className="text-xs text-[#52796f] leading-relaxed">
+                Use within 24 hours per documented guidelines.
               </p>
             </div>
           </div>
 
-          <div className="pt-1">
+          <div className="px-4 sm:px-5 py-3 border-t border-[#edf2ee] bg-[#fafcf9]">
             <Link
               href={`/community/plants/${plant.slug}/preparation`}
-              className="w-full py-3 px-4 rounded-xl bg-[#0f2c20] hover:bg-[#1e5c44] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-xs active:scale-98 transition-all"
+              className="group w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0f2c20] via-emerald-900 to-teal-900 hover:brightness-110 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
             >
-              <span>View Full Preparation Guide & Methods</span>
-              <ArrowRight className="w-4 h-4 text-emerald-300" />
+              <span>View Full Preparation Guide</span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-300 group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
-        </section>
+        </motion.section>
 
-        {/* ================================================== */}
-        {/* 6. SAFETY CARD (Soft Yellow Precaution Notice)     */}
-        {/* ================================================== */}
-        <section id="safety" className="p-5 sm:p-6 rounded-3xl bg-[#fffdf5] border-2 border-[#fef08a] shadow-2xs space-y-3.5">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert2DIcon size={24} />
-            <div>
-              <h2 className="font-heading font-black text-base sm:text-lg text-[#713f12]">
-                Before using this plant
+        {/* 6. SAFETY & PRECAUTIONS */}
+        <motion.section
+          id="safety"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/45 to-amber-50/80 border border-amber-300/80 overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 border-b border-amber-200/70 bg-amber-100/45 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-4 h-4" />
+              </div>
+              <h2 className="font-heading font-black text-sm sm:text-base text-amber-950 tracking-tight truncate">
+                Before Using This Plant
               </h2>
-              <p className="text-xs text-[#854d0e]">
-                Important precautions and populations requiring caution
-              </p>
             </div>
+
+            <Link
+              href="/community/screening?retake=true"
+              className="px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white border border-amber-300/70 text-[11px] font-extrabold text-amber-950 transition-colors shrink-0"
+            >
+              Check Interactions
+            </Link>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className="p-4 sm:p-5 space-y-2.5">
             {topPrecautions.map((precaution, idx) => (
-              <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#713f12] leading-relaxed">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 text-xs sm:text-[13px] text-amber-950/90 leading-relaxed"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                 <span>{precaution}</span>
               </div>
             ))}
           </div>
+        </motion.section>
 
-          <div className="pt-2 border-t border-[#fef08a] flex items-center justify-between text-[11px] text-[#854d0e]">
-            <span>Always consult a licensed physician or pharmacist when taking regular medication.</span>
-            <Link
-              href="/community/screening?retake=true"
-              className="font-extrabold text-amber-900 underline hover:text-amber-950 shrink-0 ml-2"
-            >
-              Check My Interactions
-            </Link>
-          </div>
-        </section>
-
-        {/* ================================================== */}
-        {/* 7. EVIDENCE & REFERENCES                           */}
-        {/* ================================================== */}
-        <section id="evidence" className="p-5 sm:p-6 rounded-3xl bg-white border border-[#dde6df] shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <MicroscopeEvidence2DIcon size={22} />
-              <div>
-                <h2 className="font-heading font-black text-lg sm:text-xl text-[#0f2c20]">
-                  Evidence & References
+        {/* 7. EVIDENCE & REFERENCES (WITH SMOOTH HIDE/SHOW ANIMATION) */}
+        <motion.section
+          id="evidence"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="rounded-2xl bg-white border border-[#dce7e0] overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setShowReferences((prev) => !prev)}
+            aria-expanded={showReferences}
+            className="w-full px-4 sm:px-5 py-3.5 bg-gradient-to-r from-teal-50/80 via-sky-50/35 to-white hover:from-teal-50 hover:via-sky-50/60 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                <FlaskConical className="w-4 h-4" />
+              </div>
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h2 className="font-heading font-black text-sm sm:text-base text-[#0f2c20] tracking-tight">
+                  Evidence &amp; References
                 </h2>
-                <p className="text-xs text-[#52796f]">
-                  Scientific research publications and official monographs
-                </p>
+                <span className="px-2.5 py-0.5 rounded-full bg-teal-100/90 text-teal-900 text-[10px] font-extrabold tabular-nums">
+                  {totalVerifiedSources} {totalVerifiedSources === 1 ? "Citation" : "Citations"}
+                </span>
               </div>
             </div>
 
-            <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-900 border border-purple-200 text-xs font-bold">
-              {totalVerifiedSources} Citations
-            </span>
-          </div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-teal-200/80 text-[11px] font-extrabold text-teal-900 shrink-0">
+              <span>{showReferences ? "Hide" : "Show"}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-teal-700 transition-transform duration-200 ${
+                  showReferences ? "rotate-180" : ""
+                }`}
+              />
+            </div>
+          </button>
 
-          {/* Reference Cards */}
-          <div className="space-y-3 pt-1">
-            {displayedReferences.map((ref) => (
-              <div
-                key={ref.id}
-                className="p-4 rounded-2xl bg-[#faf9f5] border border-[#f0f4f1] space-y-2"
+          <AnimatePresence initial={false}>
+            {showReferences && (
+              <motion.div
+                initial={shouldReduceMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden border-t border-teal-100/80"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-heading font-extrabold text-xs sm:text-sm text-[#0f2c20] leading-snug">
-                    {ref.title}
-                  </h3>
-                  {ref.studyType && (
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-[#dde6df] text-[10px] font-bold text-[#52796f] uppercase shrink-0">
-                      {ref.studyType}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 text-[11px] text-[#719184] flex-wrap">
-                  {ref.authors && <span>{ref.authors}</span>}
-                  {ref.year && <span>&bull; {ref.year}</span>}
-                  {ref.journalSource && <span>&bull; {ref.journalSource}</span>}
-                </div>
-
-                {ref.doiOrUrl && (
-                  <div className="pt-1">
-                    <a
-                      href={ref.doiOrUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950 underline"
+                <div className="divide-y divide-[#edf2ee]">
+                  {allVerifiedCitations.map((ref, idx) => (
+                    <motion.div
+                      key={ref.id}
+                      initial={shouldReduceMotion ? false : { opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.22, delay: shouldReduceMotion ? 0 : idx * 0.05 }}
+                      className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 hover:bg-teal-50/35 transition-colors"
                     >
-                      <span>View Source</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="w-5 h-5 rounded-md bg-teal-100/80 text-teal-900 inline-flex items-center justify-center text-[10px] font-black tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[10px] font-bold text-emerald-900">
+                            {ref.badge}
+                          </span>
+                          {ref.year && (
+                            <span className="text-[10px] font-bold text-[#5f7d71] tabular-nums">
+                              {ref.year}
+                            </span>
+                          )}
+                        </div>
 
-          {references.length > 3 && (
-            <div className="pt-1 text-center">
-              <button
-                type="button"
-                onClick={() => setShowAllReferences((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#1e5c44] hover:text-[#0f2c20] cursor-pointer"
-              >
-                <span>{showAllReferences ? "Show fewer references" : `Show all ${references.length} references`}</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAllReferences ? "rotate-180" : ""}`} />
-              </button>
-            </div>
-          )}
-        </section>
+                        <h3 className="font-heading font-bold text-xs sm:text-[13px] text-[#0f2c20] leading-snug">
+                          {ref.title}
+                        </h3>
 
-        {/* ================================================== */}
-        {/* 8. RELATED COMMERCIAL PRODUCTS                     */}
-        {/* ================================================== */}
+                        {(ref.authorsOrOrg || ref.journalOrSource) && (
+                          <p className="text-[11px] text-[#5c786d] truncate">
+                            {[ref.authorsOrOrg, ref.journalOrSource].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+
+                      {ref.url && (
+                        <a
+                          href={ref.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 text-[11px] font-extrabold shrink-0 self-start sm:self-center transition-colors"
+                        >
+                          <span>Source</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.section>
+
+        {/* 8. RELATED COMMERCIAL PRODUCTS */}
         {products && products.length > 0 && (
-          <RelatedProductsSection
-            products={products}
-            plantName={plant.commonName}
-          />
+          <RelatedProductsSection products={products} plantName={plant.commonName} />
         )}
       </main>
     </div>

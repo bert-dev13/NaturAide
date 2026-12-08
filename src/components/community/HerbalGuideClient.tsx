@@ -89,11 +89,8 @@ export default function HerbalGuideClient({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-7">
-      {/* ========================================================================= */}
-      {/* 1. PLANTS HERO SECTION (DISPLAYED FIRST BEFORE THE 2 TABS)                */}
-      {/* "Discover Medicinal Plants" & "Explore Philippine medicinal plants..."    */}
-      {/* ========================================================================= */}
+    <div className="space-y-4 sm:space-y-5">
+      {/* 1. HERO SECTION */}
       <PlantsHero
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -101,26 +98,28 @@ export default function HerbalGuideClient({
         onSelectSuggestion={(plant) => setSearchQuery(plant.commonName)}
       />
 
-      {/* ================================================== */}
-      {/* 2. PLANTS / PRODUCTS SEGMENTED 2 TABS (FULL WIDTH)  */}
-      {/* ================================================== */}
-      <div className="w-full grid grid-cols-2 gap-1.5 p-1.5 bg-white/90 backdrop-blur-md rounded-2xl border border-emerald-900/10 shadow-2xs">
+      {/* 2. FLAT SEGMENTED TABS */}
+      <div className="w-full grid grid-cols-2 gap-1 p-1 bg-white rounded-2xl border border-[#e1eae4]">
         <button
           type="button"
           onClick={() => handleTabChange("plants")}
-          className={`w-full py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98 ${
+          className={`w-full py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
             activeTab === "plants"
-              ? "bg-[#0f2c20] text-white shadow-xs"
-              : "text-[#475550] hover:text-[#0f2c20] hover:bg-black/5"
+              ? "bg-[#0f2c20] text-white"
+              : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-[#f4f8f5]"
           }`}
         >
-          <Leaf className="w-4 h-4 text-emerald-400 shrink-0" />
+          <Leaf
+            className={`w-4 h-4 shrink-0 ${
+              activeTab === "plants" ? "text-emerald-300" : "text-emerald-700"
+            }`}
+          />
           <span>Medicinal Plants</span>
           <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+            className={`text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
               activeTab === "plants"
-                ? "bg-white/20 text-white"
-                : "bg-black/10 text-[#475550]"
+                ? "bg-white/15 text-emerald-100"
+                : "bg-[#edf2ee] text-[#4f675d]"
             }`}
           >
             {plants.length}
@@ -130,19 +129,23 @@ export default function HerbalGuideClient({
         <button
           type="button"
           onClick={() => handleTabChange("products")}
-          className={`w-full py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98 ${
+          className={`w-full py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
             activeTab === "products"
-              ? "bg-[#0f2c20] text-white shadow-xs"
-              : "text-[#475550] hover:text-[#0f2c20] hover:bg-black/5"
+              ? "bg-[#0f2c20] text-white"
+              : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-[#f4f8f5]"
           }`}
         >
-          <Package className="w-4 h-4 text-teal-300 shrink-0" />
+          <Package
+            className={`w-4 h-4 shrink-0 ${
+              activeTab === "products" ? "text-teal-300" : "text-teal-700"
+            }`}
+          />
           <span>Herbal Products</span>
           <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+            className={`text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
               activeTab === "products"
-                ? "bg-white/20 text-white"
-                : "bg-black/10 text-[#475550]"
+                ? "bg-white/15 text-teal-100"
+                : "bg-[#edf2ee] text-[#4f675d]"
             }`}
           >
             {products.length}

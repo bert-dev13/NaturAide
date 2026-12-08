@@ -44,7 +44,7 @@ export default function AccountSecurityCard({
   };
 
   return (
-    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden divide-y divide-[#eef3ef]">
+    <section className="bg-white rounded-2xl border border-[#e1eae4] overflow-hidden divide-y divide-[#edf2ee]">
       {/* Password Row */}
       <div>
         <button

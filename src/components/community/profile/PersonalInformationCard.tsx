@@ -54,9 +54,9 @@ export default function PersonalInformationCard({
   };
 
   return (
-    <section className="bg-white rounded-3xl border border-[#dde6df] shadow-[0_2px_10px_-4px_rgba(15,44,32,0.06)] overflow-hidden transition-all duration-200">
+    <section className="bg-white rounded-2xl border border-[#e1eae4] overflow-hidden">
       {/* Header */}
-      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b border-[#eef3ef] bg-gradient-to-r from-emerald-50/40 via-white to-transparent">
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b border-[#edf2ee]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-800 shrink-0">
             <UserCard2DIcon size={17} />

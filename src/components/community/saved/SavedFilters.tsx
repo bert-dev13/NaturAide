@@ -1,14 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { X, Search } from "lucide-react";
-import {
-  BookmarkGold2DIcon,
-  SavedPlant2DIcon,
-  SavedProduct2DIcon,
-  SavedGuide2DIcon,
-} from "./SavedIcons2D";
+import { Bookmark, BookOpen, Leaf, Package, Search, X } from "lucide-react";
 
 export type SavedFilterCategory = "all" | "plants" | "products" | "guides";
 
@@ -31,56 +24,57 @@ export default function SavedFilters({
   productCount,
   guideCount,
 }: SavedFiltersProps) {
-  const shouldReduceMotion = useReducedMotion();
-
   const totalSaved = plantCount + productCount + guideCount;
 
-  const categories: { id: SavedFilterCategory; label: string; count: number; icon: React.ReactNode }[] = [
+  const categories: {
+    id: SavedFilterCategory;
+    label: string;
+    count: number;
+    icon: React.ReactNode;
+  }[] = [
     {
       id: "all",
       label: "All",
       count: totalSaved,
-      icon: <BookmarkGold2DIcon className="w-4 h-4 shrink-0" />,
+      icon: <Bookmark className="w-3.5 h-3.5 shrink-0" />,
     },
     {
       id: "plants",
       label: "Plants",
       count: plantCount,
-      icon: <SavedPlant2DIcon className="w-4 h-4 shrink-0" />,
+      icon: <Leaf className="w-3.5 h-3.5 shrink-0" />,
     },
     {
       id: "products",
       label: "Products",
       count: productCount,
-      icon: <SavedProduct2DIcon className="w-4 h-4 shrink-0" />,
+      icon: <Package className="w-3.5 h-3.5 shrink-0" />,
     },
     {
       id: "guides",
       label: "Guides",
       count: guideCount,
-      icon: <SavedGuide2DIcon className="w-4 h-4 shrink-0" />,
+      icon: <BookOpen className="w-3.5 h-3.5 shrink-0" />,
     },
   ];
 
   return (
-    <div className="space-y-3">
-      {/* 1. COMPACT SEARCH INPUT */}
+    <section className="w-full rounded-2xl bg-white border border-[#e1eae4] p-3.5 sm:p-4 space-y-3">
+      {/* Compact Search Input */}
       <div className="relative">
-        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-emerald-700">
-          <Search className="w-4 h-4" />
-        </div>
+        <Search className="w-4 h-4 text-[#647d72] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search your saved plants, products, or guides..."
-          className="w-full bg-white text-[#0f2c20] placeholder-[#6b7c76] text-xs sm:text-[13px] pl-10 pr-9 py-2.5 rounded-xl border border-[#dde6df] focus:outline-none focus:ring-3 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all font-medium shadow-2xs"
+          placeholder="Search saved plants, products, or guides..."
+          className="w-full bg-[#f8faf8] focus:bg-white text-[#0f2c20] placeholder-[#718a80] text-xs sm:text-sm pl-10 pr-9 py-2.5 rounded-xl border border-[#e1eae4] focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 transition-colors font-medium"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => onSearchChange("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#718a80] hover:text-[#0f2c20] hover:bg-[#edf2ee] transition-colors cursor-pointer"
             aria-label="Clear Search"
           >
             <X className="w-3.5 h-3.5" />
@@ -88,40 +82,38 @@ export default function SavedFilters({
         )}
       </div>
 
-      {/* 2. THE 4 FILTER TABS: [ All ] [ Plants ] [ Products ] [ Guides ] */}
-      <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-white/90 backdrop-blur-md rounded-2xl border border-emerald-900/10 shadow-2xs">
+      {/* Single-Row 4-Tab Segmented Bar */}
+      <div className="grid grid-cols-4 gap-1 p-1 bg-[#f4f8f5] rounded-xl border border-[#e6eee8]">
         {categories.map((cat) => {
           const isSelected = selectedCategory === cat.id;
 
           return (
-            <motion.button
+            <button
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
-              whileHover={shouldReduceMotion ? {} : { y: -1 }}
-              whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
               aria-pressed={isSelected}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer select-none ${
+              className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
                 isSelected
-                  ? "bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs"
-                  : "bg-transparent text-[#475550] hover:text-[#0f2c20] hover:bg-black/5 border border-transparent"
+                  ? "bg-[#0f2c20] text-white"
+                  : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-white/70"
               }`}
             >
-              <span className="shrink-0">{cat.icon}</span>
-              <span>{cat.label}</span>
+              <span className="hidden sm:inline-flex">{cat.icon}</span>
+              <span className="truncate">{cat.label}</span>
               <span
-                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${
                   isSelected
-                    ? "bg-emerald-200/80 text-emerald-950"
-                    : "bg-black/5 text-[#475550]"
+                    ? "bg-white/15 text-emerald-100"
+                    : "bg-[#e6eee8] text-[#4f675d]"
                 }`}
               >
                 {cat.count}
               </span>
-            </motion.button>
+            </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

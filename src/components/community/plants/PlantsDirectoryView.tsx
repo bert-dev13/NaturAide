@@ -107,71 +107,56 @@ export default function PlantsDirectoryView({
         </motion.div>
       )}
 
-      {/* 4. MEDICINAL PLANT DIRECTORY HEADER */}
-      <div className="flex items-center justify-between pt-1 border-t border-[#edf2ee]">
-        <div>
-          <h2 className="font-heading font-black text-base sm:text-lg text-[#0f2c20] tracking-tight">
-            Medicinal Plant Directory
-          </h2>
-          <p className="text-xs text-[#52796f] font-medium">
-            Browse trusted Philippine medicinal plant information.
-          </p>
-        </div>
+      {/* 4. MEDICINAL PLANT DIRECTORY CONTAINER */}
+      <section className="w-full rounded-2xl bg-white border border-[#e1eae4] overflow-hidden">
+        {/* Header Bar */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#edf2ee] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-heading font-black text-sm sm:text-base text-[#0f2c20] tracking-tight truncate">
+              Medicinal Plant Directory
+            </h2>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold tabular-nums shrink-0">
+              {filteredPlants.length}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-3">
-          {/* Dynamic Plant Count */}
-          <span className="text-xs font-bold text-emerald-900 bg-emerald-100/80 px-2.5 py-1 rounded-full border border-emerald-300/50">
-            {filteredPlants.length} {filteredPlants.length === 1 ? "Plant" : "Plants"}
-          </span>
-
-          {/* Quick Sort Control */}
           <button
             type="button"
             onClick={() => setSortOrder(sortOrder === "A-Z" ? "Z-A" : "A-Z")}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-[#dde6df] hover:border-emerald-300 text-xs font-extrabold text-[#52796f] hover:text-[#0f2c20] transition-all cursor-pointer shadow-2xs select-none active:scale-95"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#f8faf8] hover:bg-[#eff5f1] border border-[#e1eae4] text-xs font-bold text-[#3a5449] hover:text-[#0f2c20] transition-colors cursor-pointer select-none shrink-0"
             aria-label="Toggle Sort Order"
           >
-            <ArrowUpDown className="w-3 h-3 text-emerald-700" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-emerald-700" />
             <span>{sortOrder === "A-Z" ? "A–Z" : "Z–A"}</span>
           </button>
         </div>
-      </div>
 
-      {/* 5. PLANTS GRID (EXACTLY 3 PER ROW ON DESKTOP, COMPACT GAPS) */}
-      {filteredPlants.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-4.5">
-          {filteredPlants.map((plant, index) => (
-            <motion.div
-              key={plant.id}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.25,
-                delay: shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.3),
-              }}
-            >
-              <PlantsDirectoryCard plant={plant} />
-            </motion.div>
-          ))}
+        {/* 3-Column Plants Grid */}
+        <div className="p-4 sm:p-5">
+          {filteredPlants.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredPlants.map((plant) => (
+                <PlantsDirectoryCard key={plant.id} plant={plant} />
+              ))}
+            </div>
+          ) : hasSearch ? (
+            <PlantsEmptyState
+              type="search"
+              searchQuery={activeSearchQuery}
+              onClearSearch={() => handleSearchChange("")}
+              onResetFilters={resetAllFilters}
+            />
+          ) : (
+            <PlantsEmptyState
+              type="filter"
+              onResetFilters={resetAllFilters}
+            />
+          )}
         </div>
-      ) : hasSearch ? (
-        <PlantsEmptyState
-          type="search"
-          searchQuery={activeSearchQuery}
-          onClearSearch={() => handleSearchChange("")}
-          onResetFilters={resetAllFilters}
-        />
-      ) : (
-        <PlantsEmptyState
-          type="filter"
-          onResetFilters={resetAllFilters}
-        />
-      )}
+      </section>
 
-      {/* 6. COMPACT SAFETY REMINDER BANNER */}
-      <div className="pt-2">
-        <PlantsSafetyBanner />
-      </div>
+      {/* 5. COMPACT SAFETY REMINDER BANNER */}
+      <PlantsSafetyBanner />
     </div>
   );
 }

@@ -84,13 +84,15 @@ export default function NavItem({ item, isActive }: NavItemProps) {
             : "none",
         }}
       >
-        {/* Soft Pastel Circular Background (appears when active or hovered) */}
+        {/* Frosted Glass Circular Background (appears when active or hovered) */}
         <div
-          className="absolute inset-0 rounded-full transition-opacity duration-200 pointer-events-none"
-          style={{
-            backgroundColor: item.pastelBg,
-            opacity: isActive ? 1 : isHovered ? 0.75 : 0,
-          }}
+          className={`absolute inset-0 rounded-full transition-all duration-200 pointer-events-none ${
+            isActive
+              ? "bg-white/15 border border-white/20 opacity-100"
+              : isHovered
+              ? "bg-white/10 border border-white/10 opacity-100"
+              : "opacity-0"
+          }`}
         />
 
         {/* 2D Illustrated Custom Icon */}
@@ -101,31 +103,23 @@ export default function NavItem({ item, isActive }: NavItemProps) {
 
       {/* Navigation Label */}
       <span
-        className={`text-[10px] sm:text-xs tracking-tight mt-0.5 leading-tight text-center transition-colors duration-200 truncate max-w-full px-0.5 ${
+        className={`text-[10px] sm:text-[11px] tracking-tight mt-0.5 leading-tight text-center transition-colors duration-200 truncate max-w-full px-0.5 ${
           isActive
-            ? "text-[#0f2c20] font-black"
+            ? "text-white font-black"
             : isHovered
-            ? "font-extrabold"
-            : "text-[#52796f] font-semibold"
+            ? "text-emerald-100 font-bold"
+            : "text-emerald-200/70 font-semibold"
         }`}
-        style={{
-          color: isActive
-            ? "#0f2c20"
-            : isHovered
-            ? item.accentColor
-            : undefined,
-        }}
       >
         {item.label}
       </span>
 
-      {/* Tiny Colored Indicator Underneath */}
+      {/* Glowing Active Pill Indicator */}
       <div className="h-1.5 mt-0.5 flex items-center justify-center">
         {isActive && (
           <motion.div
             layoutId="activeNavIndicator"
-            className="w-1.5 h-1.5 rounded-full shadow-2xs"
-            style={{ backgroundColor: item.indicatorColor }}
+            className="w-4 h-1 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
             transition={{
               type: "spring",
               stiffness: 450,

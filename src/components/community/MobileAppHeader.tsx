@@ -143,10 +143,10 @@ export default function MobileAppHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-all duration-300 ease-out select-none ${
+      className={`sticky top-0 z-40 transition-all duration-300 ease-out select-none bg-gradient-to-r from-[#0a2319]/95 via-[#103426]/95 to-[#154232]/95 backdrop-blur-md border-b ${
         scrolled
-          ? "h-[62px] bg-[#faf8f5]/95 backdrop-blur-[14px] border-b border-[#dde6df] shadow-[0_4px_20px_-4px_rgba(15,44,32,0.06)]"
-          : "h-[68px] sm:h-[72px] bg-[#faf8f5]/85 backdrop-blur-md border-b border-[#e5ebe7]/60 shadow-none"
+          ? "h-[60px] border-emerald-800/70 shadow-[0_8px_24px_-8px_rgba(10,35,25,0.5)]"
+          : "h-[64px] sm:h-[68px] border-emerald-900/50 shadow-none"
       }`}
     >
       <div className="h-full w-full max-w-4xl mx-auto px-3.5 sm:px-6 flex items-center justify-between gap-3">
@@ -160,14 +160,14 @@ export default function MobileAppHeader({
               whileTap={shouldReduceMotion ? {} : { scale: 0.93 }}
               onClick={handleBack}
               aria-label="Go back"
-              className="w-10 h-10 rounded-full bg-white border border-[#dde6df] flex items-center justify-center text-[#0f2c20] hover:bg-emerald-50 active:scale-95 transition-all shadow-2xs shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 flex items-center justify-center text-white transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              <ArrowLeft className="w-4 h-4 text-[#0f2c20]" />
+              <ArrowLeft className="w-4 h-4 text-emerald-200" />
             </motion.button>
 
             <Link
               href="/community"
-              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-white p-0.5 border border-[#dde6df] shadow-2xs hover:scale-105 active:scale-95 transition-transform shrink-0"
+              className="relative w-8 h-8 rounded-xl overflow-hidden bg-white/95 p-0.5 border border-white/20 hover:scale-105 active:scale-95 transition-transform shrink-0"
               title="NaturAide Community Home"
             >
               <Image
@@ -181,11 +181,11 @@ export default function MobileAppHeader({
             </Link>
 
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-heading font-black text-[#0f2c20] truncate tracking-tight leading-snug">
+              <h1 className="text-sm sm:text-base font-heading font-black text-white truncate tracking-tight leading-snug">
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-[11px] sm:text-xs text-[#52796f] truncate font-medium">
+                <p className="text-[11px] text-emerald-200/75 truncate font-medium">
                   {subtitle}
                 </p>
               )}
@@ -198,16 +198,16 @@ export default function MobileAppHeader({
               href="/community"
               onMouseEnter={() => setIsLogoHovered(true)}
               onMouseLeave={() => setIsLogoHovered(false)}
-              className="flex items-center gap-2.5 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-xl"
+              className="flex items-center gap-2.5 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-xl"
             >
-              {/* Logo with Entrance Fade/Scale Animation */}
+              {/* Logo */}
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 whileHover={shouldReduceMotion ? {} : { scale: 1.04 }}
-                transition={{ duration: 0.35, ease: "easeOut" }}
-                className={`relative rounded-xl overflow-hidden bg-white p-0.5 border border-[#dde6df] shadow-2xs transition-all duration-300 shrink-0 ${
-                  scrolled ? "w-8 h-8 sm:w-9 sm:h-9" : "w-9 h-9 sm:w-10 sm:h-10"
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className={`relative rounded-xl overflow-hidden bg-white/95 p-0.5 border border-white/20 transition-all duration-300 shrink-0 ${
+                  scrolled ? "w-8 h-8" : "w-9 h-9"
                 }`}
               >
                 <Image
@@ -220,21 +220,19 @@ export default function MobileAppHeader({
                 />
               </motion.div>
 
-              {/* Brand Typography & Soft Mint Badge */}
+              {/* Brand Typography & Frosted Badge */}
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5 leading-none">
-                  <span className="font-heading font-black text-base sm:text-lg tracking-tight text-[#0f2c20] group-hover:text-emerald-900 transition-colors">
+                  <span className="font-heading font-black text-base sm:text-lg tracking-tight text-white group-hover:text-emerald-200 transition-colors">
                     NaturAide
                   </span>
 
-                  {/* Soft Mint COMMUNITY Badge */}
-                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-100/90 border border-emerald-300/60 text-[9px] sm:text-[10px] font-black text-[#064e3b] uppercase tracking-wider shadow-2xs">
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-400/15 border border-emerald-300/25 text-[9px] sm:text-[10px] font-bold text-emerald-200 uppercase tracking-wider">
                     Community
                   </span>
 
-                  {/* Subtle Leaf Decorative Accent */}
                   <motion.span
-                    className="hidden sm:inline-block text-emerald-600 origin-bottom"
+                    className="hidden sm:inline-block text-emerald-300 origin-bottom"
                     animate={
                       shouldReduceMotion
                         ? {}
@@ -250,8 +248,7 @@ export default function MobileAppHeader({
                   </motion.span>
                 </div>
 
-                {/* Desktop-only subtle subtitle (hidden on mobile) */}
-                <span className="hidden sm:block text-[9.5px] font-semibold text-[#668276] uppercase tracking-wider mt-0.5 truncate">
+                <span className="hidden sm:block text-[9.5px] font-semibold text-emerald-200/65 uppercase tracking-wider mt-0.5 truncate">
                   Philippine Herbal Knowledge
                 </span>
               </div>
@@ -260,24 +257,24 @@ export default function MobileAppHeader({
         )}
 
         {/* ================================================================= */}
-        {/* RIGHT AREA: 2D COLORFUL ACTIONS & PROFILE DROPDOWN                */}
+        {/* RIGHT AREA: ACTIONS & PROFILE DROPDOWN                            */}
         {/* ================================================================= */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {rightAction ? (
             rightAction
           ) : (
             <>
-              {/* 1. Saved/Bookmarks 2D Action Button */}
+              {/* 1. Saved/Bookmarks Button */}
               <motion.div
-                whileHover={shouldReduceMotion ? {} : { scale: 1.05, y: -2 }}
-                whileTap={shouldReduceMotion ? {} : { scale: 0.92 }}
+                whileHover={shouldReduceMotion ? {} : { scale: 1.05, y: -1 }}
+                whileTap={shouldReduceMotion ? {} : { scale: 0.93 }}
                 transition={{ type: "spring", stiffness: 450, damping: 22 }}
               >
                 <Link
                   href="/community/my-guide"
                   aria-label="View Saved Guides and Bookmarks"
                   title="My Saved Guides"
-                  className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-amber-50/80 border border-[#dde6df] hover:border-amber-300/80 flex items-center justify-center transition-colors shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-amber-400/20 border border-white/15 hover:border-amber-300/40 flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                 >
                   <HeaderSavedIcon />
                 </Link>
@@ -286,13 +283,13 @@ export default function MobileAppHeader({
               {/* 2. Interactive Profile Avatar with Dropdown */}
               <div className="relative" ref={menuRef}>
                 <motion.button
-                  whileHover={shouldReduceMotion ? {} : { scale: 1.05, y: -2 }}
-                  whileTap={shouldReduceMotion ? {} : { scale: 0.92 }}
+                  whileHover={shouldReduceMotion ? {} : { scale: 1.05, y: -1 }}
+                  whileTap={shouldReduceMotion ? {} : { scale: 0.93 }}
                   transition={{ type: "spring", stiffness: 450, damping: 22 }}
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
                   aria-label="Account Menu"
                   aria-expanded={isMenuOpen}
-                  className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-full bg-gradient-to-br from-emerald-100 to-teal-100 border border-emerald-300/80 hover:border-emerald-500 hover:ring-2 hover:ring-emerald-400/40 flex items-center justify-center text-[#064e3b] font-black text-sm shadow-2xs transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-300/35 hover:border-emerald-300/60 flex items-center justify-center text-white font-black text-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
                   {user?.avatarUrl ? (
                     <Image

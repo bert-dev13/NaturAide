@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles, CheckCircle2 } from "lucide-react";
+import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import RecordImage from "@/components/community/RecordImage";
 import { HerbalPlantItem } from "@/components/community/HerbalGuideClient";
 
@@ -17,52 +17,48 @@ export default function PlantsFeaturedCard({ plant }: PlantsFeaturedCardProps) {
     <section className="w-full">
       <Link
         href={`/community/plants/${plant.slug || plant.id}`}
-        className="group block rounded-2xl bg-gradient-to-br from-[#ebf7f0] via-[#f3faf5] to-[#fbf8f0] border border-[#d2e4d7] shadow-[0_4px_16px_-4px_rgba(15,44,32,0.05)] hover:shadow-md hover:border-emerald-300 transition-all overflow-hidden p-3 sm:p-4"
+        className="group flex flex-col sm:flex-row items-stretch rounded-2xl bg-white border border-[#e1eae4] hover:border-emerald-300 transition-colors overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
-        <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
-          {/* Compact Image */}
-          <div className="relative w-full sm:w-40 md:w-44 h-32 sm:h-28 rounded-xl overflow-hidden bg-[#edf2ee] shrink-0 border border-[#d2e4d7]">
-            <RecordImage
-              kind="plant"
-              src={plant.imageUrl}
-              alt={plant.commonName}
-              sizes="(max-width: 640px) 100vw, 176px"
-              className="object-cover group-hover:scale-105 transition-transform duration-400"
-            />
-            <div className="absolute top-2 left-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-900/90 text-white text-[9px] font-black uppercase tracking-wider shadow-2xs">
-                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-300" />
-                <span>Featured</span>
-              </span>
-            </div>
+        {/* Clean Thumbnail */}
+        <div className="relative w-full sm:w-44 h-36 sm:h-auto bg-[#eef4f0] shrink-0 overflow-hidden">
+          <RecordImage
+            kind="plant"
+            src={plant.imageUrl}
+            alt={plant.commonName}
+            sizes="(max-width: 640px) 100vw, 176px"
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+          <div className="absolute top-2.5 left-2.5">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0c261c]/85 backdrop-blur-sm text-emerald-100 text-[10px] font-bold">
+              <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+              <span>Featured</span>
+            </span>
           </div>
+        </div>
 
-          {/* Plant Content */}
-          <div className="flex-1 space-y-1.5 text-center sm:text-left min-w-0">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-900 text-[10px] font-bold border border-emerald-300/40">
-              <Sparkles className="w-2.5 h-2.5 text-emerald-700" />
-              <span>Plant to Explore</span>
-            </div>
-
-            <div className="space-y-0.5">
-              <h3 className="font-heading font-black text-base sm:text-lg text-[#0f2c20] tracking-tight uppercase leading-snug group-hover:text-emerald-900 transition-colors truncate">
+        {/* Minimal Editorial Content */}
+        <div className="flex-1 p-4 sm:px-5 sm:py-4 flex items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0 space-y-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 truncate">
+              {plant.category || "Medicinal Herb"}
+            </span>
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <h3 className="font-heading font-black text-base sm:text-lg text-[#0f2c20] tracking-tight leading-tight group-hover:text-emerald-800 transition-colors">
                 {plant.commonName}
               </h3>
-              <p className="text-[11px] text-[#52796f] italic truncate">
+              <span className="text-xs text-[#647d72] italic truncate">
                 {plant.scientificName}
-              </p>
-            </div>
-
-            <p className="text-xs text-[#475550] line-clamp-1 font-medium">
-              {plant.simpleUse || "Documented Philippine medicinal remedy recognized by the Department of Health."}
-            </p>
-
-            <div className="pt-0.5">
-              <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-800 group-hover:text-emerald-950">
-                <span>Explore Plant</span>
-                <ArrowRight className="w-3 h-3 text-emerald-700 group-hover:translate-x-1 transition-transform" />
               </span>
             </div>
+            <p className="text-xs text-[#4f675d] line-clamp-1 font-medium">
+              {plant.simpleUse ||
+                "Documented Philippine medicinal plant reference."}
+            </p>
+          </div>
+
+          <div className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold text-[#0f2c20] group-hover:text-emerald-800 transition-colors">
+            <span className="hidden sm:inline">Explore</span>
+            <ArrowUpRight className="w-4 h-4 text-[#7c978b] group-hover:text-emerald-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
           </div>
         </div>
       </Link>
