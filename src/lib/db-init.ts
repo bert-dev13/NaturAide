@@ -38,8 +38,9 @@ import { migration as m031 } from "../../migrations/031_researcher_formulation_m
 import { migration as m032 } from "../../migrations/032_researcher_batch_analyses_columns";
 import { migration as m033 } from "../../migrations/033_researcher_insilico_results_columns";
 import { migration as m034 } from "../../migrations/034_researcher_literature_references_matrix_columns";
+import { migration as m035 } from "../../migrations/035_researcher_completions_columns";
 
-// Ordered strictly by migration dependency sequence (001 -> 034).
+// Ordered strictly by migration dependency sequence (001 -> 035).
 // Note: 001_shared_core_users and 004_community_plants_guides run before dependent FK tables.
 const ORDERED_MIGRATIONS: Migration[] = [
   m001,
@@ -79,6 +80,7 @@ const ORDERED_MIGRATIONS: Migration[] = [
   m032,
   m033,
   m034,
+  m035,
 ];
 
 declare global {

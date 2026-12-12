@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { ensureDatabaseReady } from "@/lib/db-init";
 import { GET as completionIntegrationGET, POST as completionIntegrationPOST } from "../completion-integration/route";
 
 // GET /api/researcher/projects/[id]/completion
@@ -11,6 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 // POST /api/researcher/projects/[id]/completion
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    await ensureDatabaseReady();
     const session = await getSession();
     if (!session || session.role !== "RESEARCHER") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
