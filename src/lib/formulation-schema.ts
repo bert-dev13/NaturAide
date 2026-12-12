@@ -44,13 +44,25 @@ export function ensureFormulationSchema(): Promise<void> {
 }
 
 async function migrate() {
-  // Ensure research_formulations has AI traceability columns
+  // Ensure research_formulations has AI traceability and matrix columns
   await addColumn("research_formulations", "aiProposalJson", "LONGTEXT DEFAULT NULL");
   await addColumn("research_formulations", "aiGeneratedAt", "TIMESTAMP NULL DEFAULT NULL");
   await addColumn("research_formulations", "dosageFormType", "VARCHAR(100) DEFAULT NULL");
   await addColumn("research_formulations", "researcherRationale", "TEXT DEFAULT NULL");
+  await addColumn("research_formulations", "totalTargetMassVolume", "VARCHAR(100) DEFAULT NULL");
+  await addColumn("research_formulations", "targetBatchSize", "VARCHAR(100) DEFAULT NULL");
+  await addColumn("research_formulations", "formulationReferences", "TEXT DEFAULT NULL");
+  await pool
+    .query("ALTER TABLE research_formulations MODIFY COLUMN researchPurpose TEXT NULL")
+    .catch(() => undefined);
 
-  // Ensure formulation_components has traceability columns
+  // Ensure formulation_components has traceability and concentration columns
+  await addColumn("formulation_components", "componentType", "VARCHAR(64) DEFAULT NULL");
+  await addColumn("formulation_components", "roleOrFunction", "VARCHAR(150) DEFAULT NULL");
+  await addColumn("formulation_components", "concentrationValue", "DECIMAL(12, 4) DEFAULT NULL");
+  await addColumn("formulation_components", "concentrationUnit", "VARCHAR(50) DEFAULT NULL");
+  await addColumn("formulation_components", "minConcentration", "DECIMAL(12, 4) DEFAULT NULL");
+  await addColumn("formulation_components", "maxConcentration", "DECIMAL(12, 4) DEFAULT NULL");
   await addColumn("formulation_components", "isAiSuggested", "TINYINT(1) DEFAULT 0");
   await addColumn("formulation_components", "sourceReference", "VARCHAR(255) DEFAULT NULL");
   await addColumn("formulation_components", "evidenceStatus", "VARCHAR(100) DEFAULT NULL");
@@ -58,6 +70,9 @@ async function migrate() {
   await addColumn("formulation_components", "inventoryStatus", "VARCHAR(32) DEFAULT NULL");
   await addColumn("formulation_components", "isVehicle", "TINYINT(1) DEFAULT 0");
   await addColumn("formulation_components", "isPhAdjuster", "TINYINT(1) DEFAULT 0");
+  await pool
+    .query("ALTER TABLE formulation_components MODIFY COLUMN versionId INT(11) NULL DEFAULT NULL")
+    .catch(() => undefined);
 
   // Ensure formulation_rationales table exists
   await pool.query(`
