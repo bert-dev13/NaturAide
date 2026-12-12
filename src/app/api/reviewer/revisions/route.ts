@@ -130,6 +130,7 @@ export async function GET(request: Request) {
       SELECT DISTINCT 
         rp.id,
         rp.title,
+        rp.updatedAt,
         COALESCE(p.commonName, rp.plantCustomName, 'Unspecified Plant') as plantName,
         u.name as researcherName,
         (SELECT COUNT(*) FROM review_feedback rf2 WHERE rf2.projectId = rp.id AND rf2.status = 'ADDRESSED') as addressedCount,
