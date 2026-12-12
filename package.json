@@ -10,7 +10,7 @@
     "dev:share": "node scripts/dev-share.mjs",
     "dev:local": "next dev --port 3000",
     "build": "next build",
-    "start": "next start --port 3000",
+    "start": "next start -H 0.0.0.0",
     "lint": "eslint",
     "db:migrate": "npx tsx scripts/migrate.ts",
     "db:migrate:status": "npx tsx scripts/migrate.ts --status",

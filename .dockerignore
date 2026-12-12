@@ -1,0 +1,28 @@
+# Dependencies & build caches
+node_modules
+.next
+out
+build
+*.tsbuildinfo
+
+# Local env & git
+.git
+.env
+.env.local
+.env*.local
+
+# Python / local docking environment (not part of the Next.js web deploy)
+.docking-venv
+.docking-artifacts
+.venv
+venv
+__pycache__
+*.py[cod]
+pyproject.toml
+requirements-docking.txt
+tools/
+
+# Local scratch / test artifacts
+scratch
+tmp-test-manuscript.pdf
+setup.bat
