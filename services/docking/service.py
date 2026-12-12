@@ -558,7 +558,7 @@ class DockingQueueWorker:
             }
 
     def _ensure_worker_columns(self) -> None:
-        """Idempotently add workerId and lockedAt columns to docking_runs if missing."""
+        """Idempotently ensure required docking_runs columns and dataSource enum exist."""
         if self._schema_checked:
             return
         try:
@@ -573,10 +573,35 @@ class DockingQueueWorker:
                     )
                     if not cur.fetchone():
                         return
-                    for col_name, col_def in [
+                    required_cols = [
+                        ("compoundId", "INT NULL"),
+                        ("targetId", "INT NULL"),
+                        ("resultProvenance", "VARCHAR(64) NULL"),
+                        ("units", "VARCHAR(32) NULL"),
+                        ("dockingRank", "INT NULL"),
+                        ("supportingFileUrl", "VARCHAR(500) NULL"),
+                        ("referenceResult", "TINYINT(1) NULL DEFAULT 0"),
+                        ("jobStatus", "VARCHAR(32) NULL"),
+                        ("vinaVersion", "VARCHAR(120) NULL"),
+                        ("posesJson", "MEDIUMTEXT NULL"),
+                        ("vinaLog", "MEDIUMTEXT NULL"),
+                        ("stdoutText", "MEDIUMTEXT NULL"),
+                        ("stderrText", "MEDIUMTEXT NULL"),
+                        ("exitCode", "INT NULL"),
+                        ("configJson", "MEDIUMTEXT NULL"),
+                        ("ligandPrepJson", "TEXT NULL"),
+                        ("receptorPrepJson", "TEXT NULL"),
+                        ("outputPdbqtPath", "VARCHAR(500) NULL"),
+                        ("logPath", "VARCHAR(500) NULL"),
+                        ("startedAt", "DATETIME(3) NULL"),
+                        ("completedAt", "DATETIME(3) NULL"),
+                        ("errorMessage", "TEXT NULL"),
+                        ("poseCount", "INT NULL"),
+                        ("literatureJson", "MEDIUMTEXT NULL"),
                         ("workerId", "VARCHAR(120) NULL"),
                         ("lockedAt", "DATETIME(3) NULL"),
-                    ]:
+                    ]
+                    for col_name, col_def in required_cols:
                         cur.execute(
                             """
                             SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -588,6 +613,24 @@ class DockingQueueWorker:
                         )
                         if not cur.fetchone():
                             cur.execute(f"ALTER TABLE docking_runs ADD COLUMN `{col_name}` {col_def}")
+                    cur.execute(
+                        """
+                        SELECT COLUMN_TYPE AS t FROM INFORMATION_SCHEMA.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE()
+                          AND TABLE_NAME = 'docking_runs'
+                          AND COLUMN_NAME = 'dataSource'
+                        """
+                    )
+                    enum_row = cur.fetchone()
+                    enum_type = str((enum_row or {}).get("t") or "")
+                    if enum_type and "'VINA'" not in enum_type:
+                        cur.execute(
+                            """
+                            ALTER TABLE docking_runs MODIFY COLUMN dataSource
+                            ENUM('MANUAL_ENTRY','UPLOADED_RESULT','NOT_YET_RUN','VINA')
+                            NOT NULL DEFAULT 'NOT_YET_RUN'
+                            """
+                        )
                 self._schema_checked = True
                 self.last_db_ok = True
                 self.last_db_error = None
@@ -1431,8 +1474,8 @@ QUEUE_WORKER = DockingQueueWorker()
 class WorkerHTTPHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt: str, *args: Any) -> None:  # noqa: A003
-        logger.info("%s - %s", self.address_string(), fmt % args)
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002, A003
+        logger.info("%s - %s", self.address_string(), format % args)
 
     def _send_json(self, status: int, payload: Dict[str, Any]) -> None:
         body = json.dumps(payload).encode("utf-8")

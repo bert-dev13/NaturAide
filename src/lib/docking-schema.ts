@@ -56,6 +56,13 @@ async function migrate() {
   `);
 
   const runCols: Array<[string, string]> = [
+    ["compoundId", "INT NULL"],
+    ["targetId", "INT NULL"],
+    ["resultProvenance", "VARCHAR(64) NULL"],
+    ["units", "VARCHAR(32) NULL"],
+    ["dockingRank", "INT NULL"],
+    ["supportingFileUrl", "VARCHAR(500) NULL"],
+    ["referenceResult", "TINYINT(1) NULL DEFAULT 0"],
     ["jobStatus", "VARCHAR(32) NULL"],
     ["vinaVersion", "VARCHAR(120) NULL"],
     ["posesJson", "MEDIUMTEXT NULL"],
