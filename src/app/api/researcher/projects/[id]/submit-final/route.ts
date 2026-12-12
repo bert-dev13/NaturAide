@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { calculateV2ProjectProgress } from "@/lib/v2-progress-service";
 import { openExpertReviewCycle } from "@/lib/expert-review-assignment";
 import { ensureManuscriptUploadColumns } from "@/lib/manuscript-upload-service";
+import { ensureDatabaseReady } from "@/lib/db-init";
 import pool from "@/lib/db";
 
 // POST /api/researcher/projects/[id]/submit-final
@@ -22,6 +23,7 @@ export async function POST(
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
+    await ensureDatabaseReady();
     await ensureManuscriptUploadColumns();
 
     // Verify project belongs to researcher

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { ensureDatabaseReady } from "@/lib/db-init";
 import {
   retrieveProjectResearchRecord,
   executeResearcherChat,
@@ -10,6 +11,7 @@ import { extractManuscriptTextForProject } from "@/lib/manuscript-text-extractor
 
 export async function POST(request: NextRequest) {
   try {
+    await ensureDatabaseReady();
     const session = await getSession();
     if (!session || session.role !== "RESEARCHER") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
