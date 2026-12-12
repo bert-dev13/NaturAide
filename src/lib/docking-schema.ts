@@ -134,4 +134,22 @@ async function migrate() {
        NOT NULL DEFAULT 'MANUAL_ENTRY'`
     );
   }
+
+  // Ensure literature_references has relevance/matrix columns queried by GET /in-silico
+  const litCols: Array<[string, string]> = [
+    ["relevanceToCurrentResearch", "TEXT NULL"],
+    ["limitations", "TEXT NULL"],
+    ["researchNotes", "TEXT NULL"],
+    ["tags", "TEXT NULL"],
+    ["studyDesign", "VARCHAR(191) NULL"],
+    ["plantPart", "VARCHAR(191) NULL"],
+    ["researchMethods", "TEXT NULL"],
+    ["experimentalModel", "VARCHAR(191) NULL"],
+    ["evidenceScope", "VARCHAR(191) NULL"],
+    [
+      "updatedAt",
+      "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)",
+    ],
+  ];
+  for (const [name, def] of litCols) await addColumn("literature_references", name, def);
 }
