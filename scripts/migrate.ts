@@ -38,13 +38,6 @@ const DOMAIN_DISPLAY_NAMES: Record<string, string> = {
   shared: "Shared"
 };
 
-const DOMAIN_UP_TO_DATE_LABELS: Record<string, string> = {
-  community: "Community migrations up to date",
-  researcher: "Research migrations up to date",
-  reviewer: "Reviewer migrations up to date",
-  shared: "Reference/schema migrations up to date"
-};
-
 async function getMigrationsList(): Promise<{ file: string; migration: Migration }[]> {
   const migrationsDir = path.resolve(__dirname, "../migrations");
   if (!fs.existsSync(migrationsDir)) {
@@ -72,18 +65,29 @@ async function getMigrationsList(): Promise<{ file: string; migration: Migration
 }
 
 async function ensureDatabaseExists() {
+  const host = (process.env.DB_HOST || process.env.MYSQLHOST || "localhost").trim();
+  const port = parseInt(process.env.DB_PORT || process.env.MYSQLPORT || "3306", 10) || 3306;
+  const dbName = (process.env.DB_NAME || process.env.MYSQLDATABASE || "natureaide_db").trim();
+  if (!/^[A-Za-z0-9_]+$/.test(dbName)) {
+    throw new Error(`Invalid database name: "${dbName}"`);
+  }
+  let adminConn: mysql.Connection | null = null;
   try {
-    const adminConn = await mysql.createConnection({
-      host: process.env.DB_HOST || "localhost",
-      port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 3306,
-      user: process.env.DB_USER || "root",
-      password: process.env.DB_PASSWORD ?? "",
+    adminConn = await mysql.createConnection({
+      host,
+      port,
+      user: (process.env.DB_USER || process.env.MYSQLUSER || "root").trim(),
+      password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? "",
     });
-    const dbName = process.env.DB_NAME || "natureaide_db";
-    await adminConn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
-    await adminConn.end();
-  } catch {
-    // If admin connection fails, proceed with normal pool connection
+    await adminConn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+    );
+  } catch (err: any) {
+    console.warn(`[db-migrate] Could not ensure database '${dbName}' on ${host}:${port}:`, err?.code || err?.message);
+  } finally {
+    if (adminConn) {
+      await adminConn.end();
+    }
   }
 }
 
@@ -103,11 +107,11 @@ async function ensureMigrationTable(conn: PoolConnection) {
 async function runStatus() {
   await ensureDatabaseExists();
   const pool = mysql.createPool({
-    host: process.env.DB_HOST || "localhost",
-    port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 3306,
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: process.env.DB_NAME || "natureaide_db",
+    host: (process.env.DB_HOST || process.env.MYSQLHOST || "localhost").trim(),
+    port: parseInt(process.env.DB_PORT || process.env.MYSQLPORT || "3306", 10) || 3306,
+    user: (process.env.DB_USER || process.env.MYSQLUSER || "root").trim(),
+    password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? "",
+    database: (process.env.DB_NAME || process.env.MYSQLDATABASE || "natureaide_db").trim(),
     waitForConnections: true,
     connectionLimit: 5
   });
@@ -180,11 +184,11 @@ async function cleanupCorruptedInnoDbTables(conn: PoolConnection): Promise<numbe
 async function runMigrate() {
   await ensureDatabaseExists();
   const pool = mysql.createPool({
-    host: process.env.DB_HOST || "localhost",
-    port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 3306,
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: process.env.DB_NAME || "natureaide_db",
+    host: (process.env.DB_HOST || process.env.MYSQLHOST || "localhost").trim(),
+    port: parseInt(process.env.DB_PORT || process.env.MYSQLPORT || "3306", 10) || 3306,
+    user: (process.env.DB_USER || process.env.MYSQLUSER || "root").trim(),
+    password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? "",
+    database: (process.env.DB_NAME || process.env.MYSQLDATABASE || "natureaide_db").trim(),
     waitForConnections: true,
     connectionLimit: 5
   });
@@ -202,33 +206,19 @@ async function runMigrate() {
     const nextBatch: number = batchRows[0]?.nextBatch || 1;
 
     const allMigrations = await getMigrationsList();
-
-    const domains: ("community" | "researcher" | "reviewer" | "shared")[] = [
-      "community",
-      "researcher",
-      "reviewer",
-      "shared"
-    ];
+    const pendingMigrations = allMigrations.filter((m) => !appliedIds.has(m.migration.id));
 
     console.log("DATABASE MIGRATIONS\n");
 
     let totalAppliedInThisRun = 0;
 
-    for (const domain of domains) {
-      const domainDisplay = DOMAIN_DISPLAY_NAMES[domain];
-      const domainMigrations = allMigrations.filter((m) => m.migration.domain === domain);
-      const pendingInDomain = domainMigrations.filter((m) => !appliedIds.has(m.migration.id));
-
-      console.log(domainDisplay);
-
-      if (pendingInDomain.length === 0) {
-        console.log(`[OK] ${DOMAIN_UP_TO_DATE_LABELS[domain]}\n`);
-        continue;
-      }
-
-      for (const item of pendingInDomain) {
+    if (pendingMigrations.length === 0) {
+      console.log("[OK] All migrations are already up to date.\n");
+    } else {
+      for (const item of pendingMigrations) {
         const { migration } = item;
-        console.log(`[..] Applying ${migration.name}`);
+        const domainDisplay = DOMAIN_DISPLAY_NAMES[migration.domain] || migration.domain;
+        console.log(`[..] [${domainDisplay}] Applying ${migration.id} - ${migration.name}`);
         const startTime = Date.now();
 
         try {
@@ -236,7 +226,7 @@ async function runMigrate() {
           const elapsed = Date.now() - startTime;
 
           await conn.query(
-            `INSERT INTO schema_migrations (id, name, domain, batch, execution_time_ms, executed_at)
+            `INSERT IGNORE INTO schema_migrations (id, name, domain, batch, execution_time_ms, executed_at)
              VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3))`,
             [migration.id, migration.name, migration.domain, nextBatch, elapsed]
           );
@@ -250,7 +240,7 @@ async function runMigrate() {
           throw err;
         }
       }
-      console.log("");
+      console.log(`\nApplied ${totalAppliedInThisRun} migration(s).\n`);
     }
 
     console.log("[OK] NatureAide database schema is fully up to date.");

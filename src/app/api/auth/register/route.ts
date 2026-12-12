@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
+import { ensureDatabaseReady } from "@/lib/db-init";
 import { COOKIE_NAME, createSessionToken } from "@/lib/auth";
 import { isValidEmail, normalizeEmail, validateCommunityRegistration } from "@/lib/community-registration";
 
@@ -52,7 +53,7 @@ function classifyDatabaseError(error: unknown): FailureKind {
 function publicDatabaseMessage(kind: FailureKind, action: "availability" | "registration"): string {
   if (kind === "DB connection") {
     const what = action === "availability" ? "Email availability" : "Registration";
-    return `${what} could not reach the database. Make sure XAMPP MySQL is running, then try again.`;
+    return `${what} could not reach the database. Please try again in a moment.`;
   }
   if (kind === "DB/table missing") {
     return "The NatureAide database or a required table is missing.";
@@ -85,6 +86,7 @@ export async function GET(request: Request) {
     }
 
     const normalizedEmail = normalizeEmail(emailParam);
+    await ensureDatabaseReady();
     const [existing]: any = await pool.query(
       "SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1",
       [normalizedEmail]
@@ -152,6 +154,7 @@ export async function POST(request: Request) {
       );
     }
 
+    await ensureDatabaseReady();
     connection = await pool.getConnection();
     await connection.beginTransaction();
 

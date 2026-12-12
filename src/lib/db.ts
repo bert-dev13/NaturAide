@@ -1,5 +1,10 @@
 import mysql, { type Pool } from "mysql2/promise";
 import { getAllBotanicalPlants } from "./botanical-registry";
+import {
+  ensureDatabaseReady,
+  getDbConfig,
+  isDatabaseOrTableMissingError,
+} from "./db-init";
 
 // Declare global variable for connection pooling in Next.js development environment
 declare global {
@@ -9,14 +14,16 @@ declare global {
   var mysqlPoolPatched: boolean | undefined;
 }
 
+const dbConfig = getDbConfig();
+
 const rawPool: Pool =
   global.mysqlPool ||
   mysql.createPool({
-    host: process.env.DB_HOST || "127.0.0.1",
-    port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 3306,
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: process.env.DB_NAME || "natureaide_db",
+    host: dbConfig.host,
+    port: dbConfig.port,
+    user: dbConfig.user,
+    password: dbConfig.password,
+    database: dbConfig.database,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -269,7 +276,7 @@ function normalizePoolError(err: any): Error {
   if (codes.includes("ECONNREFUSED")) {
     return Object.assign(
       new Error(
-        "MySQL connection refused on the configured host/port. Start MySQL (XAMPP) and retry."
+        "MySQL connection refused on the configured host/port. Verify the MySQL service is running and retry."
       ),
       { code: "ECONNREFUSED", fatal: true, cause: err }
     );
@@ -289,11 +296,32 @@ function normalizePoolError(err: any): Error {
 if (!global.mysqlPoolPatched) {
   const origQuery = rawPool.query.bind(rawPool);
   const origExecute = rawPool.execute.bind(rawPool);
+  const origGetConnection = rawPool.getConnection.bind(rawPool);
+
+  (rawPool as any).getConnection = async () => {
+    await ensureDatabaseReady();
+    try {
+      return await origGetConnection();
+    } catch (err: any) {
+      if (isDatabaseOrTableMissingError(err)) {
+        global.mysqlDbInitialized = false;
+        await ensureDatabaseReady();
+        return await origGetConnection();
+      }
+      throw normalizePoolError(err);
+    }
+  };
 
   (rawPool as any).query = async (...args: any[]) => {
+    await ensureDatabaseReady();
     try {
       return await (origQuery as any)(...args);
     } catch (err: any) {
+      if (isDatabaseOrTableMissingError(err)) {
+        global.mysqlDbInitialized = false;
+        await ensureDatabaseReady();
+        return await (origQuery as any)(...args);
+      }
       if (isPlantsTableEngineError(err)) {
         await ensurePlantsTableHealthy(rawPool, origQuery as any);
         return await (origQuery as any)(...args);
@@ -311,9 +339,15 @@ if (!global.mysqlPoolPatched) {
   };
 
   (rawPool as any).execute = async (...args: any[]) => {
+    await ensureDatabaseReady();
     try {
       return await (origExecute as any)(...args);
     } catch (err: any) {
+      if (isDatabaseOrTableMissingError(err)) {
+        global.mysqlDbInitialized = false;
+        await ensureDatabaseReady();
+        return await (origExecute as any)(...args);
+      }
       if (isPlantsTableEngineError(err)) {
         await ensurePlantsTableHealthy(rawPool, origQuery as any);
         return await (origExecute as any)(...args);

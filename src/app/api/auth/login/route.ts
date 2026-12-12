@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
+import { ensureDatabaseReady } from "@/lib/db-init";
 import { createSessionToken, COOKIE_NAME } from "@/lib/auth";
 import { getLatestUserScreening } from "@/lib/safety-server";
 
@@ -18,6 +19,9 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Ensure production/local database and core tables are initialized before querying
+    await ensureDatabaseReady();
 
     // 2. Query MySQL users table
     const [userRows]: any = await pool.query(
@@ -158,7 +162,12 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    console.error("Login route error:", error);
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code || "")
+        : undefined;
+    const message = error instanceof Error ? error.message : "Unknown authentication error";
+    console.error("[login] Authentication error", { code: code || undefined, message });
     return NextResponse.json(
       { success: false, error: "An unexpected error occurred during authentication." },
       { status: 500 }
