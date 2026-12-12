@@ -72,9 +72,7 @@ const ORDERED_MIGRATIONS: Migration[] = [
 ];
 
 declare global {
-  // eslint-disable-next-line no-var
   var mysqlDbInitialized: boolean | undefined;
-  // eslint-disable-next-line no-var
   var mysqlDbInitPromise: Promise<void> | undefined;
 }
 
