@@ -1,0 +1,8 @@
+# BuildKit Dockerfile-specific ignore file for services/docking/Dockerfile
+# Keeps the Railway Docker build context minimal while ensuring all required
+# docking worker files from the repository root are always included.
+*
+!requirements-docking.txt
+!services/docking/requirements-worker.txt
+!services/docking/worker.py
+!services/docking/service.py

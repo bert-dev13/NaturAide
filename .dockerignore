@@ -12,6 +12,8 @@ build
 .env*.local
 
 # Python / local docking environment (not part of the Next.js web deploy)
+# Note: requirements-docking.txt is intentionally kept in context for services/docking/Dockerfile;
+# the Next.js service pins "provider": "node" in railpack.json.
 .docking-venv
 .docking-artifacts
 .venv
@@ -19,7 +21,6 @@ venv
 __pycache__
 *.py[cod]
 pyproject.toml
-requirements-docking.txt
 tools/
 
 # Local scratch / test artifacts
