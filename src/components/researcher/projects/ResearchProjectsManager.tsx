@@ -695,7 +695,7 @@ export default function ResearchProjectsManager() {
               project.status === "COMPLETED" ||
               (completedProject?.id && String(project.id) === String(completedProject.id));
             const isPitahc = isPitahcSpecimen(project.plantName, project.plantScientificName);
-            const stageDots = isDone ? 6 : Math.min(6, Math.max(0, project.completedStagesCount || 0));
+            const stageDots = isDone ? 4 : Math.min(4, Math.max(0, project.completedStagesCount || 0));
 
             return (
               <motion.article
@@ -841,7 +841,7 @@ export default function ResearchProjectsManager() {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
-                        {Array.from({ length: 6 }).map((_, i) => (
+                        {Array.from({ length: 4 }).map((_, i) => (
                           <span
                             key={i}
                             className={`h-1.5 w-3 rounded-full ${i < stageDots ? (isDone ? "bg-teal-500" : "bg-emerald-500") : "bg-[#dce8e1]"}`}
@@ -849,7 +849,7 @@ export default function ResearchProjectsManager() {
                         ))}
                       </div>
                       <span className="text-[11px] font-medium text-[#8aa094]">
-                        {isDone ? "All 6 stages complete" : `Stage ${project.completedStagesCount} of 6`}
+                        {isDone ? "All 4 sections complete" : `Section ${project.completedStagesCount} of 4`}
                       </span>
                     </div>
                     {project.feedbackCount > 0 && (

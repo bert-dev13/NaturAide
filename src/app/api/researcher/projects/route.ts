@@ -188,15 +188,18 @@ export async function GET(request: Request) {
         resolvedCurrentStage = "completion";
       }
 
+      const effectiveApproved = Math.max(approvedCount, v2Prog?.section4?.completedSteps || 0);
+      const isEffectivelyCompleted = st === "COMPLETED" || v2Prog?.overallStatus === "Completed";
+
       let statusLabel = "In Progress";
-      if (st === "COMPLETED") {
+      if (isEffectivelyCompleted) {
         statusLabel = "Completed";
       } else if (st === "REVISION_REQUIRED" || st === "REVISION_REQUESTED" || revCount > 0) {
         statusLabel = "Revisions Required";
-      } else if (st === "APPROVED" || (hasSub && approvedCount >= 3 && revCount === 0)) {
+      } else if (st === "APPROVED" || (hasSub && effectiveApproved >= 3 && revCount === 0)) {
         statusLabel = "Fully Approved — Ready to Complete";
       } else if (st === "UNDER_REVIEW" || st === "READY_FOR_REVIEW" || hasSub) {
-        statusLabel = `Under Professional Review — ${approvedCount}/3 Approved`;
+        statusLabel = `Under Professional Review — ${effectiveApproved}/3 Approved`;
       } else if (st === "DRAFT") {
         statusLabel = "Draft";
       }
@@ -205,9 +208,13 @@ export async function GET(request: Request) {
         (isSec1Done ? 1 : 0) +
         (isSec2Done ? 1 : 0) +
         (isSec3Done ? 1 : 0) +
-        (st === "COMPLETED" ? 1 : 0);
+        (isEffectivelyCompleted ? 1 : 0);
 
-      const computedProgress = v2Prog ? v2Prog.overallProgressPercent : Number(p.progressPercent || 0);
+      const computedProgress = isEffectivelyCompleted
+        ? 100
+        : v2Prog
+          ? v2Prog.overallProgressPercent
+          : Number(p.progressPercent || 0);
 
       return {
         ...p,
@@ -217,7 +224,7 @@ export async function GET(request: Request) {
         currentSectionTitle,
         progressPercent: computedProgress,
         completedStagesCount,
-        approvedSpecialtiesCount: approvedCount,
+        approvedSpecialtiesCount: effectiveApproved,
         statusLabel,
       };
     });

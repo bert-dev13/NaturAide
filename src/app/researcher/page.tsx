@@ -104,29 +104,25 @@ export default async function ResearcherDashboardPage() {
     }
 
     const stUpper = String(r.status || "").toUpperCase();
-    let displayStatus = r.status;
-    if (stUpper === "REVISION_REQUIRED" || stUpper === "REVISION_REQUESTED" || revCount > 0) {
-      displayStatus = "Revisions Required";
-    } else if (stUpper === "APPROVED" || (hasSub && approvedCount >= 3 && revCount === 0)) {
-      displayStatus = "Fully Approved — Ready to Complete";
-    } else if (stUpper === "UNDER_REVIEW" || stUpper === "READY_FOR_REVIEW" || hasSub) {
-      displayStatus = `Under Professional Review — ${approvedCount}/3 Approved`;
-    }
 
-    // Resolve V2 section progression
+    // Resolve V2 section progression first so approval counts & completion state stay 100% consistent
     let continueRoute = `/researcher/projects/${r.id}/formulation-rd`;
     let currentSectionNum = 1;
     let currentSectionTitle = "1. Formulation R&D";
-    let computedProgress = Number(r.progressPercent || 0);
+    let computedProgress = stUpper === "COMPLETED" ? 100 : Number(r.progressPercent || 0);
+    let effectiveApproved = approvedCount;
+    let isV2Completed = stUpper === "COMPLETED";
 
     try {
       const v2Prog = await calculateV2ProjectProgress(r.id);
       const isSec1Done = v2Prog.section1.status === "COMPLETED";
       const isSec2Done = v2Prog.section2.status === "COMPLETED";
       const isSec3Done = v2Prog.section3.status === "COMPLETED";
-      computedProgress = v2Prog.overallProgressPercent;
+      effectiveApproved = Math.max(approvedCount, v2Prog.section4?.completedSteps || 0);
+      isV2Completed = isV2Completed || v2Prog.overallStatus === "Completed";
+      computedProgress = isV2Completed ? 100 : v2Prog.overallProgressPercent;
 
-      if (stUpper === "COMPLETED") {
+      if (isV2Completed) {
         continueRoute = `/researcher/projects/${r.id}/completion`;
         currentSectionNum = 4;
         currentSectionTitle = "Completed Research";
@@ -148,6 +144,17 @@ export default async function ResearcherDashboardPage() {
         currentSectionTitle = "4. Professional Approval";
       }
     } catch {}
+
+    let displayStatus = r.status;
+    if (isV2Completed) {
+      displayStatus = "Completed";
+    } else if (stUpper === "REVISION_REQUIRED" || stUpper === "REVISION_REQUESTED" || revCount > 0) {
+      displayStatus = "Revisions Required";
+    } else if (stUpper === "APPROVED" || (hasSub && effectiveApproved >= 3 && revCount === 0)) {
+      displayStatus = "Fully Approved — Ready to Complete";
+    } else if (stUpper === "UNDER_REVIEW" || stUpper === "READY_FOR_REVIEW" || hasSub) {
+      displayStatus = `Under Professional Review — ${effectiveApproved}/3 Approved`;
+    }
 
     activeProjects.push({
       id: r.id,
