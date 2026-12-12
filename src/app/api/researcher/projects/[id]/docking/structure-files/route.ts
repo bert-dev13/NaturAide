@@ -4,7 +4,8 @@ import path from "path";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { analyzeProteinLigandInteractions } from "@/lib/interaction-analysis-service";
-import { getDockingPaths } from "@/lib/docking-service";
+import { getDockingPaths, resolveArtifactPath } from "@/lib/docking-service";
+import { fetchRemoteArtifactText, isRemoteDockingWorkerEnabled } from "@/lib/docking-worker-client";
 
 // GET /api/researcher/projects/[id]/docking/structure-files?runId=123
 export async function GET(
@@ -45,33 +46,57 @@ export async function GET(
     const run = runRows[0];
     const pdbId = (run.pdbId || "").toLowerCase();
 
-    // Look for receptor file
-    let receptorPdbText = "";
-    const receptorPaths = [
-      run.cleanPdbPath,
-      path.join(getDockingPaths().artifactDir, `project-${projectId}`, "receptors", `${pdbId}_clean.pdb`),
-      path.join(getDockingPaths().artifactDir, `project-${projectId}`, "receptors", `${pdbId}_raw.pdb`),
-      path.join(getDockingPaths().artifactDir, "_smoke", `${run.pdbId}.pdb`),
-    ].filter(Boolean);
+    const pdbIdUpper = (run.pdbId || "").toUpperCase();
 
-    for (const p of receptorPaths) {
-      if (fs.existsSync(p)) {
-        receptorPdbText = fs.readFileSync(p, "utf-8");
+    // Look for receptor file (local disk first, then remote docking worker volume)
+    let receptorPdbText = "";
+    const receptorCandidates = [
+      run.cleanPdbPath,
+      `project-${projectId}/receptors/${pdbIdUpper}_clean.pdb`,
+      `project-${projectId}/receptors/${pdbId}_clean.pdb`,
+      `project-${projectId}/receptors/${pdbIdUpper}_raw.pdb`,
+      `project-${projectId}/receptors/${pdbId}_raw.pdb`,
+      path.join(getDockingPaths().artifactDir, "_smoke", `${run.pdbId}.pdb`),
+    ].filter(Boolean) as string[];
+
+    for (const candidate of receptorCandidates) {
+      const resolved = resolveArtifactPath(candidate);
+      if (resolved && fs.existsSync(/*turbopackIgnore: true*/ resolved)) {
+        receptorPdbText = fs.readFileSync(/*turbopackIgnore: true*/ resolved, "utf-8");
         break;
       }
     }
+    if (!receptorPdbText && isRemoteDockingWorkerEnabled()) {
+      for (const candidate of receptorCandidates.slice(0, 5)) {
+        const fetched = await fetchRemoteArtifactText(candidate);
+        if (fetched) {
+          receptorPdbText = fetched;
+          break;
+        }
+      }
+    }
 
-    // Look for ligand docked poses file
+    // Look for ligand docked poses file (local disk first, then remote docking worker volume)
     let ligandPdbqtText = "";
-    const ligandPaths = [
+    const ligandCandidates = [
       run.outputPdbqtPath,
-      path.join(getDockingPaths().artifactDir, `project-${projectId}`, "jobs", String(runId), "poses.pdbqt"),
-    ].filter(Boolean);
+      `project-${projectId}/jobs/${runId}/poses.pdbqt`,
+    ].filter(Boolean) as string[];
 
-    for (const p of ligandPaths) {
-      if (fs.existsSync(p)) {
-        ligandPdbqtText = fs.readFileSync(p, "utf-8");
+    for (const candidate of ligandCandidates) {
+      const resolved = resolveArtifactPath(candidate);
+      if (resolved && fs.existsSync(/*turbopackIgnore: true*/ resolved)) {
+        ligandPdbqtText = fs.readFileSync(/*turbopackIgnore: true*/ resolved, "utf-8");
         break;
+      }
+    }
+    if (!ligandPdbqtText && isRemoteDockingWorkerEnabled()) {
+      for (const candidate of ligandCandidates) {
+        const fetched = await fetchRemoteArtifactText(candidate);
+        if (fetched) {
+          ligandPdbqtText = fetched;
+          break;
+        }
       }
     }
 

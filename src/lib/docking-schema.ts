@@ -73,6 +73,8 @@ async function migrate() {
     ["errorMessage", "TEXT NULL"],
     ["poseCount", "INT NULL"],
     ["literatureJson", "MEDIUMTEXT NULL"],
+    ["workerId", "VARCHAR(120) NULL"],
+    ["lockedAt", "DATETIME(3) NULL"],
   ];
   for (const [name, def] of runCols) await addColumn("docking_runs", name, def);
 

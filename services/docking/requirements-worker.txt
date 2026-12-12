@@ -1,0 +1,6 @@
+# Dedicated Python Docking Worker Service Dependencies
+# Reuses the pinned scientific computing stack plus a lightweight MySQL driver
+# for atomic queue polling and job state updates.
+-r ../../requirements-docking.txt
+PyMySQL==1.1.1
+cryptography==44.0.2

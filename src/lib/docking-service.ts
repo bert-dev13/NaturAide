@@ -3,6 +3,11 @@ import fs from "fs";
 import os from "os";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import {
+  fetchRemoteEngineInfo,
+  fetchRemoteRdkitProps,
+  isRemoteDockingWorkerEnabled,
+} from "./docking-worker-client";
 
 const execFileAsync = promisify(execFile);
 
@@ -92,6 +97,55 @@ export function getDockingPaths() {
   return { root, vinaBin, pythonBin, artifactDir, workerScript };
 }
 
+/**
+ * Convert an absolute artifact path inside DOCKING_ARTIFACT_DIR into a
+ * portable POSIX relative path (e.g. `project-13/ligands/42.pdbqt`).
+ */
+export function toPortableArtifactPath(filePath: string): string {
+  const { artifactDir } = getDockingPaths();
+  const resolvedRoot = path.resolve(artifactDir);
+  const resolvedFile = path.resolve(filePath);
+  const rel = path.relative(resolvedRoot, resolvedFile);
+  if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+    return rel.split(path.sep).join("/");
+  }
+  return filePath.replace(/\\/g, "/");
+}
+
+/**
+ * Resolve a stored artifact path (portable relative path or legacy absolute path)
+ * safely within DOCKING_ARTIFACT_DIR (or return an existing local absolute path).
+ */
+export function resolveArtifactPath(storedPath: string | null | undefined): string | null {
+  if (!storedPath) return null;
+  const raw = storedPath.trim();
+  if (!raw || raw.includes("\0")) return null;
+  const { artifactDir } = getDockingPaths();
+  const resolvedRoot = path.resolve(artifactDir);
+
+  if (path.isAbsolute(raw) || /^[A-Za-z]:[\\/]/.test(raw)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ raw)) return raw;
+    const normalized = raw.replace(/\\/g, "/");
+    const match = normalized.match(/(project-\d+\/.*)$/);
+    if (match) {
+      const candidate = path.resolve(resolvedRoot, match[1]);
+      if (candidate.startsWith(resolvedRoot + path.sep) || candidate === resolvedRoot) {
+        return candidate;
+      }
+    }
+    return raw;
+  }
+
+  const normalized = raw.replace(/\\/g, "/");
+  const segments = normalized.split("/").filter(Boolean);
+  if (segments.some((s) => s === "." || s === "..")) return null;
+  const candidate = path.resolve(resolvedRoot, ...segments);
+  if (candidate.startsWith(resolvedRoot + path.sep) || candidate === resolvedRoot) {
+    return candidate;
+  }
+  return null;
+}
+
 const ENGINE_MISS = "AutoDock Vina could not be found on the server.";
 
 let engineCache: { at: number; info: EngineInfo } | null = null;
@@ -108,6 +162,11 @@ export function parseWorkerJson(stdout: string): any {
 
 export async function detectDockingEngine(force = false): Promise<EngineInfo> {
   if (!force && engineCache && Date.now() - engineCache.at < 30_000) return engineCache.info;
+  if (isRemoteDockingWorkerEnabled()) {
+    const remoteInfo = await fetchRemoteEngineInfo();
+    engineCache = { at: Date.now(), info: remoteInfo };
+    return remoteInfo;
+  }
   const { vinaBin, pythonBin, artifactDir, workerScript } = getDockingPaths();
 
   let vinaVersion: string | null = null;
@@ -228,6 +287,9 @@ export interface RdkitMolecularProperties {
 export async function calculateMolecularPropertiesWithRdkit(
   smiles: string
 ): Promise<RdkitMolecularProperties> {
+  if (isRemoteDockingWorkerEnabled()) {
+    return fetchRemoteRdkitProps(smiles.trim());
+  }
   const { pythonBin, workerScript } = getDockingPaths();
   try {
     const { stdout } = await execFileAsync(
@@ -526,10 +588,15 @@ export function inspectPdbqt(
   file: string,
   kind: "ligand" | "receptor"
 ): { ok: boolean; atoms: number; torsions?: number; hasDummyHydroxylBranches?: boolean; error?: string } {
-  if (!file || !fs.existsSync(file) || fs.statSync(file).size === 0) {
+  const resolved = resolveArtifactPath(file);
+  if (
+    !resolved ||
+    !fs.existsSync(/*turbopackIgnore: true*/ resolved) ||
+    fs.statSync(/*turbopackIgnore: true*/ resolved).size === 0
+  ) {
     return { ok: false, atoms: 0, error: "Prepared PDBQT file is missing." };
   }
-  const text = fs.readFileSync(file, "utf8");
+  const text = fs.readFileSync(/*turbopackIgnore: true*/ resolved, "utf8");
   const atoms = text.split(/\r?\n/).filter((line) => line.startsWith("ATOM") || line.startsWith("HETATM")).length;
   if (atoms === 0) return { ok: false, atoms: 0, error: "Prepared PDBQT contains no atoms." };
   if (kind === "receptor" && /^(ROOT|BRANCH|TORSDOF)\b/m.test(text)) {

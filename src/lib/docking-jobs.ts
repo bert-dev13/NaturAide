@@ -11,7 +11,12 @@ import {
   inspectPdbqt,
   prepareLigand,
   runVinaSimulation,
+  toPortableArtifactPath,
 } from "@/lib/docking-service";
+import {
+  isRemoteDockingWorkerEnabled,
+  wakeDockingWorker,
+} from "@/lib/docking-worker-client";
 import { buildStage3LiteratureQuery, queryLiterature } from "@/lib/literature-service";
 import {
   ensureReviewTables,
@@ -209,6 +214,10 @@ async function upsertLigandPrep(projectId: number, compoundId: number, fields: R
 }
 
 function scheduleLigand(projectId: number, compoundId: number) {
+  if (isRemoteDockingWorkerEnabled()) {
+    void wakeDockingWorker();
+    return;
+  }
   const state = queue();
   if (state.ligands.has(compoundId)) return;
   state.ligands.add(compoundId);
@@ -218,6 +227,10 @@ function scheduleLigand(projectId: number, compoundId: number) {
 }
 
 function scheduleReceptor(projectId: number, targetId: number) {
+  if (isRemoteDockingWorkerEnabled()) {
+    void wakeDockingWorker();
+    return;
+  }
   const state = queue();
   if (state.receptors.has(targetId)) return;
   state.receptors.add(targetId);
@@ -236,7 +249,11 @@ export async function beginPreparation(projectId: number, opts?: { compoundId?: 
   for (const compound of compounds) {
     if (opts?.compoundId && compound.id !== opts.compoundId) continue;
     const prep = preps.find((row: any) => row.compoundId === compound.id);
-    const fileOk = prep?.pdbqtPath ? inspectPdbqt(prep.pdbqtPath, "ligand").ok : false;
+    const fileOk = prep?.pdbqtPath
+      ? isRemoteDockingWorkerEnabled()
+        ? true
+        : inspectPdbqt(prep.pdbqtPath, "ligand").ok
+      : false;
     const sameStructure = prep?.smiles && compound.smiles && prep.smiles === compound.smiles;
     if (!opts?.force && prep?.status === "READY" && fileOk && (sameStructure || !compound.smiles)) continue;
     if (!opts?.force && prep?.status === "FAILED") continue;
@@ -295,7 +312,11 @@ export async function beginPreparation(projectId: number, opts?: { compoundId?: 
         ]
       );
     }
-    const fileOk = target.receptorPdbqtPath ? inspectPdbqt(target.receptorPdbqtPath, "receptor").ok : false;
+    const fileOk = target.receptorPdbqtPath
+      ? isRemoteDockingWorkerEnabled()
+        ? true
+        : inspectPdbqt(target.receptorPdbqtPath, "receptor").ok
+      : false;
     const repaired = !target.sourceUrl;
     const hasGrid = Boolean(readGrid(target.gridConfigJson));
     if (!opts?.force && target.prepStatus === "READY" && fileOk && hasGrid) continue;
@@ -377,7 +398,7 @@ async function prepareCompound(projectId: number, compoundId: number) {
       formula: prepared.formula || formula,
       structureSource: source,
       method: prepared.method || null,
-      pdbqtPath: prepared.pdbqt,
+      pdbqtPath: toPortableArtifactPath(prepared.pdbqt),
       heavyAtoms: prepared.heavyAtoms ?? null,
       torsions: prepared.torsions ?? null,
       molecularWeight: prepared.molecularWeight ?? null,
@@ -457,8 +478,8 @@ async function prepareTarget(projectId: number, targetId: number) {
        WHERE id = ?`,
       [
         prepared.method || null,
-        prepared.pdbqt,
-        prepared.cleanPdb || null,
+        toPortableArtifactPath(prepared.pdbqt),
+        prepared.cleanPdb ? toPortableArtifactPath(prepared.cleanPdb) : null,
         JSON.stringify(nextMeta),
         JSON.stringify(sites),
         new Date(),
@@ -495,10 +516,11 @@ async function prepareTarget(projectId: number, targetId: number) {
 }
 
 async function reconcileRuns(projectId: number) {
+  const remoteMode = isRemoteDockingWorkerEnabled();
   const state = queue();
   const live = new Set<number>([...state.runs, ...state.active]);
   const timeoutSec = parseInt(process.env.DOCKING_TIMEOUT_SECONDS || "180", 10);
-  const stuckThresholdMs = (timeoutSec + 30) * 1000;
+  const stuckThresholdMs = (timeoutSec + (remoteMode ? 60 : 30)) * 1000;
   const nowMs = Date.now();
   const [rows]: any = await pool.query(
     `SELECT id, startedAt FROM docking_runs
@@ -521,7 +543,7 @@ async function reconcileRuns(projectId: number) {
       );
       continue;
     }
-    if (live.has(row.id)) continue;
+    if (remoteMode || live.has(row.id)) continue;
     await pool.query(
       `UPDATE docking_runs
        SET jobStatus = 'FAILED', engineStatus = 'FAILED', bindingAffinity = NULL, posesJson = NULL,
@@ -544,6 +566,10 @@ function getMaxConcurrency(): number {
 }
 
 function enqueueRun(runId: number) {
+  if (isRemoteDockingWorkerEnabled()) {
+    void wakeDockingWorker();
+    return;
+  }
   const state = queue();
   if (!state.runs.includes(runId) && !state.active.has(runId)) state.runs.push(runId);
   setImmediate(() => {
@@ -589,7 +615,12 @@ async function pairReady(projectId: number, compoundId: number, targetId: number
     [projectId, compoundId]
   );
   const prep = preps[0];
-  const ligandFile = prep?.status === "READY" && prep?.pdbqtPath ? inspectPdbqt(prep.pdbqtPath, "ligand") : { ok: false, error: prep?.errorMessage || "Ligand preparation not ready" };
+  const ligandFile =
+    prep?.status === "READY" && prep?.pdbqtPath
+      ? isRemoteDockingWorkerEnabled()
+        ? { ok: true, error: undefined }
+        : inspectPdbqt(prep.pdbqtPath, "ligand")
+      : { ok: false, error: prep?.errorMessage || "Ligand preparation not ready" };
   if (!ligandFile.ok) return { ok: false as const, error: ligandFile.error || "Ligand preparation failed" };
 
   const [targets]: any = await pool.query(
@@ -599,7 +630,12 @@ async function pairReady(projectId: number, compoundId: number, targetId: number
   const target = targets[0];
   if (!target) return { ok: false as const, error: "Target not found in project" };
 
-  const receptorFile = target.prepStatus === "READY" && target.receptorPdbqtPath ? inspectPdbqt(target.receptorPdbqtPath, "receptor") : { ok: false, error: target.prepError || "Receptor preparation not ready" };
+  const receptorFile =
+    target.prepStatus === "READY" && target.receptorPdbqtPath
+      ? isRemoteDockingWorkerEnabled()
+        ? { ok: true, error: undefined }
+        : inspectPdbqt(target.receptorPdbqtPath, "receptor")
+      : { ok: false, error: target.prepError || "Receptor preparation not ready" };
   if (!receptorFile.ok) return { ok: false as const, error: receptorFile.error || "Target receptor is not ready for Vina" };
 
   const [setupRows]: any = await pool.query(
@@ -654,7 +690,13 @@ export async function requestRun(projectId: number, compoundId: number, targetId
     [projectId, compoundId, targetId]
   );
   const active = existing[0] && ["QUEUED", "PREPARING", "DOCKING", "PROCESSING"].includes(existing[0].jobStatus);
-  if (active && (queue().runs.includes(existing[0].id) || queue().active.has(existing[0].id))) {
+  if (
+    active &&
+    (isRemoteDockingWorkerEnabled() || queue().runs.includes(existing[0].id) || queue().active.has(existing[0].id))
+  ) {
+    if (isRemoteDockingWorkerEnabled()) {
+      void wakeDockingWorker();
+    }
     return { runId: existing[0].id, alreadyRunning: true };
   }
 
@@ -893,8 +935,8 @@ async function executeRun(runId: number) {
         clip(executed.rawStdout),
         clip(executed.rawStderr),
         executed.exitCode,
-        executed.outputPdbqtPath || null,
-        executed.logPath || null,
+        executed.outputPdbqtPath ? toPortableArtifactPath(executed.outputPdbqtPath) : null,
+        executed.logPath ? toPortableArtifactPath(executed.logPath) : null,
         executed.outputPdbqtPath ? path.basename(executed.outputPdbqtPath) : null,
         runId,
       ]
@@ -1419,21 +1461,30 @@ export async function loadDockingWorkspace(projectId: number) {
     }
   }
 
+  const remoteMode = isRemoteDockingWorkerEnabled();
   const ligands = compounds.map((compound) => {
     const prep = preps.find((row: any) => row.compoundId === compound.id);
     const file =
       prep?.status === "READY"
-        ? inspectPdbqt(prep.pdbqtPath, "ligand")
+        ? remoteMode
+          ? { ok: Boolean(prep.pdbqtPath), atoms: prep.heavyAtoms || 0, hasDummyHydroxylBranches: false, error: prep.pdbqtPath ? undefined : "Prepared PDBQT path missing." }
+          : inspectPdbqt(prep.pdbqtPath, "ligand")
         : { ok: false, atoms: 0, hasDummyHydroxylBranches: false, error: prep?.errorMessage };
     const hasRecordedStructure = Boolean(String(compound.smiles || "").trim() || prep?.smiles);
     const needsOptimization = Boolean(file.ok && file.hasDummyHydroxylBranches);
     const preparationReady = prep?.status === "READY" && file.ok && !needsOptimization;
-    const ligandInFlight = queue().ligands.has(compound.id);
+    const ligandInFlight = remoteMode ? prep?.status === "PREPARING" : queue().ligands.has(compound.id);
     const preparing = prep?.status === "PREPARING" || ligandInFlight;
     const canAutoPrepare = (hasRecordedStructure || Boolean(compound.pubchemId)) && prep?.status !== "FAILED";
     // Reschedule if PREPARING was left stale after a process restart (not in-flight).
     if ((!prep || needsOptimization || prep?.status === "PREPARING") && !ligandInFlight && canAutoPrepare && engineInfo.available) {
-      scheduleLigand(projectId, compound.id);
+      if (remoteMode) {
+        void upsertLigandPrep(projectId, compound.id, { status: "PREPARING", errorMessage: null }).then(() =>
+          wakeDockingWorker()
+        );
+      } else {
+        scheduleLigand(projectId, compound.id);
+      }
     }
     let issue: string | null = null;
     if (!preparationReady && !preparing) {
@@ -1470,17 +1521,31 @@ export async function loadDockingWorkspace(projectId: number) {
     const meta = json<any>(target.structureMeta, {});
     const grid = readGrid(target.gridConfigJson);
     const sites = readSites(target.detectedSites);
-    const file = target.prepStatus === "READY" ? inspectPdbqt(target.receptorPdbqtPath, "receptor") : { ok: false, atoms: 0, error: target.prepError };
+    const file =
+      target.prepStatus === "READY"
+        ? remoteMode
+          ? { ok: Boolean(target.receptorPdbqtPath), atoms: meta.atoms || 0, error: target.receptorPdbqtPath ? undefined : "Prepared receptor path missing." }
+          : inspectPdbqt(target.receptorPdbqtPath, "receptor")
+        : { ok: false, atoms: 0, error: target.prepError };
     const pdbRetrieved = target.status === "STRUCTURE_VERIFIED" && Boolean(target.pdbId && target.sourceUrl);
     const receptorPrepared = target.prepStatus === "READY" && file.ok;
     const vinaCompatible = receptorPrepared && engineInfo.available;
-    const receptorInFlight = queue().receptors.has(target.id);
+    const receptorInFlight = remoteMode ? target.prepStatus === "PREPARING" : queue().receptors.has(target.id);
     const preparing = target.prepStatus === "PREPARING" || receptorInFlight;
     const ready = pdbRetrieved && receptorPrepared && vinaCompatible && Boolean(grid && settings && !validateSearchBox(grid, settings!));
     const canAutoPrepare = Boolean(target.pdbId) && target.prepStatus !== "FAILED" && !(receptorPrepared && !grid);
     // Reschedule if PREPARING was left stale after a process restart (not in-flight).
     if (!receptorPrepared && !receptorInFlight && canAutoPrepare && engineInfo.available) {
-      scheduleReceptor(projectId, target.id);
+      if (remoteMode) {
+        void pool
+          .query(`UPDATE docking_targets SET prepStatus = 'PREPARING', prepError = NULL WHERE id = ? AND projectId = ?`, [
+            target.id,
+            projectId,
+          ])
+          .then(() => wakeDockingWorker());
+      } else {
+        scheduleReceptor(projectId, target.id);
+      }
     }
     let issue: string | null = null;
     if (!pdbRetrieved) issue = "PDB structure was not retrieved.";
@@ -1563,7 +1628,7 @@ export async function loadDockingWorkspace(projectId: number) {
       const status = (run?.jobStatus || "IDLE") as string;
       const engineStatus = (run?.engineStatus || status) as string;
       const active = ["QUEUED", "PREPARING", "DOCKING", "PROCESSING"].includes(status);
-      if (active && run?.id && !queue().runs.includes(Number(run.id)) && !queue().active.has(Number(run.id))) {
+      if (active && run?.id && !remoteMode && !queue().runs.includes(Number(run.id)) && !queue().active.has(Number(run.id))) {
         enqueueRun(Number(run.id));
       }
       const affinity = run?.bindingAffinity != null && run.bindingAffinity !== "" ? Number(run.bindingAffinity) : null;
