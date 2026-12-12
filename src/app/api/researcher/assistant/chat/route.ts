@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { conversationId, projectId, message, attachedPaper } = body;
+    const { conversationId, projectId, message, attachedPaper, isRetry } = body;
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json({ error: "Message cannot be empty" }, { status: 400 });
@@ -102,21 +102,25 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Save user message to database
-    const userMetadata: any = { projectId: selectedProjectId };
-    if (activePaper) {
-      userMetadata.attachedPaper = {
-        fileName: activePaper.fileName,
-        pageCount: activePaper.pageCount || 1,
-        text: activePaper.text ? activePaper.text.slice(0, 5000) : "",
-      };
-    }
+    // 3. Save user message to database (skip duplicate insert when retrying an interrupted turn)
+    let userMsgId = Number.MAX_SAFE_INTEGER;
+    if (!isRetry) {
+      const userMetadata: any = { projectId: selectedProjectId };
+      if (activePaper) {
+        userMetadata.attachedPaper = {
+          fileName: activePaper.fileName,
+          pageCount: activePaper.pageCount || 1,
+          text: activePaper.text ? activePaper.text.slice(0, 5000) : "",
+        };
+      }
 
-    const [userMsgInsert]: any = await pool.query(
-      `INSERT INTO messages (conversationId, sender, content, metadata)
-       VALUES (?, 'USER', ?, ?)`,
-      [currentConvId, userText, JSON.stringify(userMetadata)]
-    );
+      const [userMsgInsert]: any = await pool.query(
+        `INSERT INTO messages (conversationId, sender, content, metadata)
+         VALUES (?, 'USER', ?, ?)`,
+        [currentConvId, userText, JSON.stringify(userMetadata)]
+      );
+      userMsgId = Number(userMsgInsert.insertId);
+    }
 
     // 4. Fetch recent conversation history for multi-turn context
     const [historyRows]: any = await pool.query(
@@ -125,7 +129,7 @@ export async function POST(request: NextRequest) {
        WHERE conversationId = ? AND id < ?
        ORDER BY createdAt ASC
        LIMIT 8`,
-      [currentConvId, userMsgInsert.insertId]
+      [currentConvId, userMsgId]
     );
 
     const history: Array<{ role: "user" | "assistant"; content: string }> = historyRows.map((h: any) => ({
@@ -149,6 +153,8 @@ export async function POST(request: NextRequest) {
       projectId: selectedProjectId,
       plantName: projectRecord?.plantName || null,
       generatedAt: new Date().toISOString(),
+      truncated: Boolean(aiResult.truncated),
+      finishReason: aiResult.finishReason || "stop",
       attachedPaper: activePaper
         ? {
             fileName: activePaper.fileName,
@@ -169,11 +175,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       conversationId: currentConvId,
+      truncated: Boolean(aiResult.truncated),
+      finishReason: aiResult.finishReason || "stop",
       message: {
         id: assistantMsgInsert.insertId,
         sender: "ASSISTANT",
         content: aiResult.content,
         metadata,
+        truncated: Boolean(aiResult.truncated),
+        finishReason: aiResult.finishReason || "stop",
         createdAt: new Date().toISOString(),
       },
       sources: aiResult.sources || [],

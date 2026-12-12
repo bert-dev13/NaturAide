@@ -18,8 +18,10 @@ import {
   Trash2,
   BookOpen,
   ArrowRight,
+  RotateCcw,
 } from "lucide-react";
 import { confirmAction } from "@/lib/toast";
+import ScientificMarkdown from "@/components/shared/ScientificMarkdown";
 
 interface ProjectOption {
   id: number;
@@ -48,6 +50,9 @@ interface ChatMessage {
   sender: "USER" | "ASSISTANT";
   content: string;
   createdAt: string;
+  truncated?: boolean;
+  interrupted?: boolean;
+  retryPrompt?: string;
   attachedPaper?: {
     fileName: string;
     pageCount?: number;
@@ -211,29 +216,8 @@ export default function ResearcherAssistantClient({
     }
   };
 
-  // Send message
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || inputMessage).trim();
-    if (!text || loading) return;
-
-    setInputMessage("");
-    setUploadError(null);
-
-    const userMessageId = Date.now();
-    const newUserMessage: ChatMessage = {
-      id: userMessageId,
-      sender: "USER",
-      content: text,
-      createdAt: new Date().toISOString(),
-      attachedPaper: attachedPaper
-        ? {
-            fileName: attachedPaper.fileName,
-            pageCount: attachedPaper.pageCount,
-          }
-        : undefined,
-    };
-
-    setMessages((prev) => [...prev, newUserMessage]);
+  // Send message (or retry an interrupted/truncated turn without duplicating the user message)
+  const requestAssistantReply = async (text: string, isRetry: boolean, replaceMessageId?: number) => {
     setLoading(true);
 
     try {
@@ -241,6 +225,7 @@ export default function ResearcherAssistantClient({
         conversationId,
         projectId: selectedProjectId,
         message: text,
+        isRetry,
       };
 
       if (attachedPaper && attachedPaper.fullText) {
@@ -267,28 +252,72 @@ export default function ResearcherAssistantClient({
         setConversationId(data.conversationId);
       }
 
+      const isTruncated = Boolean(data.truncated || data.message?.truncated);
       const assistantMessage: ChatMessage = {
         id: data.message?.id || Date.now() + 1,
         sender: "ASSISTANT",
         content: data.message?.content || "No response received.",
         createdAt: data.message?.createdAt || new Date().toISOString(),
+        truncated: isTruncated,
+        interrupted: false,
+        retryPrompt: isTruncated ? text : undefined,
       };
 
-      setMessages((prev) => [...prev, assistantMessage]);
+      setMessages((prev) => {
+        const filtered =
+          replaceMessageId !== undefined ? prev.filter((m) => m.id !== replaceMessageId) : prev;
+        return [...filtered, assistantMessage];
+      });
     } catch (err: any) {
       console.error("Chat error:", err);
       const errorMessage: ChatMessage = {
         id: Date.now() + 2,
         sender: "ASSISTANT",
-        content: `⚠️ **Unable to complete generation:** ${
-          err?.message || "An unexpected error occurred. Please try again."
+        content: `Unable to complete generation: ${
+          err?.message || "The request was interrupted before finishing."
         }`,
         createdAt: new Date().toISOString(),
+        interrupted: true,
+        retryPrompt: text,
       };
-      setMessages((prev) => [...prev, errorMessage]);
+      setMessages((prev) => {
+        const filtered =
+          replaceMessageId !== undefined ? prev.filter((m) => m.id !== replaceMessageId) : prev;
+        return [...filtered, errorMessage];
+      });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSendMessage = async (textToSend?: string) => {
+    const text = (textToSend || inputMessage).trim();
+    if (!text || loading) return;
+
+    setInputMessage("");
+    setUploadError(null);
+
+    const userMessageId = Date.now();
+    const newUserMessage: ChatMessage = {
+      id: userMessageId,
+      sender: "USER",
+      content: text,
+      createdAt: new Date().toISOString(),
+      attachedPaper: attachedPaper
+        ? {
+            fileName: attachedPaper.fileName,
+            pageCount: attachedPaper.pageCount,
+          }
+        : undefined,
+    };
+
+    setMessages((prev) => [...prev, newUserMessage]);
+    await requestAssistantReply(text, false);
+  };
+
+  const handleRetryMessage = async (failedMessageId: number, promptText: string) => {
+    if (!promptText || loading) return;
+    await requestAssistantReply(promptText, true, failedMessageId);
   };
 
   // Copy message to clipboard
@@ -330,102 +359,6 @@ export default function ResearcherAssistantClient({
       setUploadError(null);
       setClearingChat(false);
     }
-  };
-
-  // Helper to format inline markdown tokens
-  const renderInlineFormatted = (text: string) => {
-    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
-    return parts.map((part, idx) => {
-      if (part.startsWith("`") && part.endsWith("`")) {
-        return (
-          <code
-            key={idx}
-            className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono text-[11px]"
-          >
-            {part.slice(1, -1)}
-          </code>
-        );
-      }
-      if (part.startsWith("**") && part.endsWith("**")) {
-        return (
-          <strong key={idx} className="font-bold text-slate-900">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      if (part.startsWith("*") && part.endsWith("*")) {
-        return (
-          <em key={idx} className="italic text-slate-700">
-            {part.slice(1, -1)}
-          </em>
-        );
-      }
-      return <span key={idx}>{part}</span>;
-    });
-  };
-
-  // Helper to format assistant markdown response
-  const renderMessageContent = (content: string) => {
-    const paragraphs = content.split(/\n\s*\n/);
-
-    return (
-      <div className="space-y-3 text-xs leading-relaxed text-slate-800">
-        {paragraphs.map((para, pIdx) => {
-          const trimmed = para.trim();
-
-          // Heading 4
-          if (trimmed.startsWith("#### ")) {
-            return (
-              <h5 key={pIdx} className="font-bold text-xs uppercase tracking-wider text-emerald-950 pt-1">
-                {trimmed.replace(/^####\s+/, "")}
-              </h5>
-            );
-          }
-
-          // Heading 3
-          if (trimmed.startsWith("### ")) {
-            return (
-              <h4 key={pIdx} className="font-bold text-sm text-emerald-950 pt-1 border-b border-slate-200/60 pb-1">
-                {trimmed.replace(/^###\s+/, "")}
-              </h4>
-            );
-          }
-
-          // Blockquote
-          if (trimmed.startsWith("> ")) {
-            return (
-              <blockquote
-                key={pIdx}
-                className="pl-3 border-l-2 border-emerald-500 bg-emerald-50/50 p-2 rounded-r-lg text-slate-700 italic text-[11.5px]"
-              >
-                {renderInlineFormatted(trimmed.replace(/^>\s+/, ""))}
-              </blockquote>
-            );
-          }
-
-          // Horizontal rule
-          if (trimmed === "---") {
-            return <hr key={pIdx} className="border-slate-200 my-2" />;
-          }
-
-          // Bullet or numbered lists
-          if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || /^\d+\.\s/.test(trimmed)) {
-            const items = trimmed.split("\n").filter((l) => l.trim().length > 0);
-            return (
-              <ul key={pIdx} className="space-y-1 pl-4 list-disc text-slate-700">
-                {items.map((item, iIdx) => {
-                  const cleaned = item.replace(/^[-*]\s+|\d+\.\s+/, "");
-                  return <li key={iIdx}>{renderInlineFormatted(cleaned)}</li>;
-                })}
-              </ul>
-            );
-          }
-
-          // Regular paragraph
-          return <p key={pIdx}>{renderInlineFormatted(trimmed)}</p>;
-        })}
-      </div>
-    );
   };
 
   const suggested = attachedPaper ? PAPER_SUGGESTED_QUESTIONS : DOSSIER_SUGGESTED_QUESTIONS;
@@ -637,7 +570,29 @@ export default function ResearcherAssistantClient({
                 {isUser ? (
                   <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                 ) : (
-                  renderMessageContent(msg.content)
+                  <ScientificMarkdown content={msg.content} />
+                )}
+
+                {!isUser && (msg.truncated || msg.interrupted) && (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-2 text-[11px] text-amber-950">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      {msg.interrupted
+                        ? "Generation was interrupted before completion."
+                        : "Response reached the output length limit and may be incomplete."}
+                    </span>
+                    {msg.retryPrompt && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleRetryMessage(msg.id, msg.retryPrompt!)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10.5px] font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Retry
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {!isUser && (

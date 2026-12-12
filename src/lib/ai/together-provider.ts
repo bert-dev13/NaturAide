@@ -12,8 +12,9 @@ function ensureTogetherEnvLoaded() {
   }
   envChecked = true;
   try {
-    if (typeof process !== "undefined" && typeof (process as any).loadEnvFile === "function") {
-      (process as any).loadEnvFile(".env.local");
+    const proc = process as unknown as { loadEnvFile?: (path: string) => void };
+    if (typeof process !== "undefined" && typeof proc.loadEnvFile === "function") {
+      proc.loadEnvFile(".env.local");
     }
   } catch {
     // ignore env read errors
@@ -30,6 +31,8 @@ export interface TogetherResponse {
   content?: string;
   model: string;
   error?: string;
+  finishReason?: string;
+  truncated?: boolean;
 }
 
 function textFromUnknown(value: unknown): string {
@@ -48,67 +51,78 @@ function textFromUnknown(value: unknown): string {
     .trim();
 }
 
-function cleanOutput(text: string): string {
+/**
+ * Removes hidden chain-of-thought tags and internal planning narration
+ * ("Let me think...", "Let me calculate...", "Let me structure...", etc.)
+ * while preserving legitimate scientific explanations and calculations.
+ */
+export function sanitizeAssistantOutput(text: string): string {
   if (!text) return "";
-  let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-  cleaned = cleaned.replace(/<think>[\s\S]*/gi, "").trim();
 
-  // If text starts with internal reasoning phrases, discard reasoning tokens up to the double newline
-  const thoughtPrefixes = [
-    "we need",
-    "need ",
-    "thinking process:",
-    "thought:",
-    "thinking:",
-    "let me think",
-    "let's think",
-  ];
+  // 1. Strip explicit reasoning / thinking XML-like blocks (closed or unclosed)
+  let cleaned = text
+    .replace(/<(think|thinking|thought|reasoning|analysis_trace)>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(think|thinking|thought|reasoning|analysis_trace)>[\s\S]*/gi, "")
+    .trim();
 
-  const lower = cleaned.toLowerCase();
-  const startsWithThought = thoughtPrefixes.some((p) => lower.startsWith(p));
+  if (!cleaned) return "";
 
-  if (startsWithThought) {
-    const doubleBreak = cleaned.indexOf("\n\n");
-    if (doubleBreak !== -1) {
-      cleaned = cleaned.slice(doubleBreak + 2).trim();
-    } else {
-      // Entire output is an unparsed internal monologue without actual final content
+  // 2. Strip leading internal planning / drafting paragraphs (up to 4 passes)
+  const planningLinePattern =
+    /^(?:(?:let\s+me|let'?s)\s+(?:think|calculate|structure|organize|analyze|break\s+down|review|check|look\s+at|draft|plan|outline|consider|examine|work\s+through|make\s+sure|double[- ]check)|(?:thinking\s+process|thought\s+process|internal\s+reasoning|drafting\s+notes?|reasoning|thought|thinking)\s*:|(?:we\s+need\s+to|i\s+need\s+to|i\s+should|i\s+will\s+structure|i'?ll\s+(?:structure|organize|start\s+by|first)|first,?\s+let\s+me|okay,?\s+let(?:'s|\s+me)|alright,?\s+let(?:'s|\s+me)|hmm\b|wait,?\s+let\s+me))/i;
+
+  for (let pass = 0; pass < 4; pass++) {
+    const trimmed = cleaned.trim();
+    if (!trimmed) return "";
+
+    const firstParagraphBreak = trimmed.indexOf("\n\n");
+    const firstParagraph =
+      firstParagraphBreak === -1 ? trimmed : trimmed.slice(0, firstParagraphBreak).trim();
+
+    if (planningLinePattern.test(firstParagraph)) {
+      if (firstParagraphBreak !== -1) {
+        cleaned = trimmed.slice(firstParagraphBreak + 2).trim();
+        continue;
+      }
+      // Single paragraph: check if only the opening sentence is planning narration
+      const sentenceSplit = firstParagraph.match(/^[^.!?]+[.!?]\s+([\s\S]+)$/);
+      if (sentenceSplit && !planningLinePattern.test(sentenceSplit[1].trim())) {
+        cleaned = sentenceSplit[1].trim();
+        continue;
+      }
       return "";
     }
-  }
 
-  // Secondary guard: If the result still starts with a thought phrase or ends with a hesitant monologue
-  const stillThought =
-    /^(need\s+|we\s+need\s+|thought:\s*|thinking:\s*|hmm\b)/i.test(cleaned) ||
-    /(\bhmm\b|\bwait\b|\bmaybe\s+"[^"]+"\s+maybe\b)/i.test(cleaned.slice(0, 80));
-
-  if (stillThought) {
-    const nextBreak = cleaned.indexOf("\n\n");
-    if (nextBreak !== -1) {
-      cleaned = cleaned.slice(nextBreak + 2).trim();
-    } else {
-      return "";
+    // Also strip standalone planning lines inside the opening block before a heading
+    const lines = trimmed.split("\n");
+    if (lines.length > 1 && planningLinePattern.test(lines[0].trim())) {
+      cleaned = lines.slice(1).join("\n").trim();
+      continue;
     }
+
+    break;
   }
 
   return cleaned.trim();
 }
 
 function readCompletion(data: {
-  choices?: { message?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown }; text?: unknown }[];
-}) {
-  const message = data?.choices?.[0]?.message;
-  const rawContent = textFromUnknown(message?.content);
-  if (rawContent) {
-    const cleaned = cleanOutput(rawContent);
-    if (cleaned) return cleaned;
+  choices?: {
+    finish_reason?: unknown;
+    message?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown };
+    text?: unknown;
+  }[];
+}): { text: string; finishReason: string } {
+  const choice = data?.choices?.[0];
+  const finishReason = String(choice?.finish_reason || "stop").toLowerCase();
+  const message = choice?.message;
+
+  // NEVER expose internal `reasoning` or `reasoning_content` fields to users.
+  const rawContent = textFromUnknown(message?.content) || textFromUnknown(choice?.text);
+  if (!rawContent) {
+    return { text: "", finishReason };
   }
-  const candidates = [
-    textFromUnknown(message?.reasoning),
-    textFromUnknown(message?.reasoning_content),
-    textFromUnknown(data?.choices?.[0]?.text),
-  ].filter(Boolean);
-  return candidates.find((text) => text.includes("{") && text.includes("}")) || cleanOutput(candidates[0] || "") || "";
+  return { text: sanitizeAssistantOutput(rawContent), finishReason };
 }
 
 function togetherModels() {
@@ -181,7 +195,7 @@ async function completeWithModel(
     }
 
     const data = await response.json();
-    const text = readCompletion(data);
+    const { text, finishReason } = readCompletion(data);
     if (!text && options.json) {
       delete payload.response_format;
       const retry = await fetch(endpoint, {
@@ -195,14 +209,27 @@ async function completeWithModel(
       });
       if (retry.ok) {
         const retried = readCompletion(await retry.json());
-        if (retried) return { success: true, content: retried, model };
+        if (retried.text) {
+          return {
+            success: true,
+            content: retried.text,
+            model,
+            finishReason: retried.finishReason,
+            truncated: retried.finishReason === "length",
+          };
+        }
       }
     }
     if (!text) {
-      const finish = String(data?.choices?.[0]?.finish_reason || "unknown");
-      return { success: false, model, error: `EMPTY_COMPLETION_RESPONSE:${finish}` };
+      return { success: false, model, finishReason, error: `EMPTY_COMPLETION_RESPONSE:${finishReason}` };
     }
-    return { success: true, content: text, model };
+    return {
+      success: true,
+      content: text,
+      model,
+      finishReason,
+      truncated: finishReason === "length",
+    };
   } catch (error: unknown) {
     const name = error instanceof Error ? error.name : "";
     return { success: false, model, error: name === "AbortError" ? "REQUEST_TIMEOUT" : "NETWORK_ERROR" };

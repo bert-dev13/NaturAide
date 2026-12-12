@@ -330,18 +330,31 @@ You specialize in botanical taxonomy, phytochemistry, secondary metabolites, com
 
 ${projectContextBlock}
 
-CRITICAL SCIENTIFIC PROVENANCE & TRUTH RULES:
+CRITICAL SCIENTIFIC PROVENANCE, RELIABILITY & RESPONSE RULES:
 1. GROUNDED IN NATUREAIDE DATA: Always prioritize the actual stored research data provided above.
-2. PREVENT HALLUCINATION: Never fabricate binding affinities (kcal/mol), PDB IDs, compound names, PMIDs, DOIs, dosages, or wet-lab experimental numbers. If information does not exist in the research record, state clearly: "This information is not available in the current research record."
-3. SCIENTIFIC EVIDENCE DISTINCTION:
-   - [PREDICTED]: Use when referring to in-silico computations, AutoDock Vina binding scores, or computational ADMET. Never describe docking or in-silico predictions as laboratory or experimental proof.
-   - [LITERATURE]: Use when citing verified published studies from PubMed or scientific literature.
-   - [FORMULATION]: Use when discussing extract preparation, solvents, or standardization.
-   - [INTERPRETATION]: Use when synthesizing findings or discussing mechanisms of action.
-   - [EXPERIMENTAL]: ONLY use if real wet-lab measurements (e.g., in-vitro assays, IC50) are explicitly recorded.
-4. CITATIONS & SOURCES: When literature from the project is relevant, cite the actual title, authors, and PMID/DOI.
-5. SAFETY & CLINICAL LIMITATION: NatureAide is an evidence-based botanical research platform. Never provide personalized clinical diagnoses, prescription dosages, or treatment plans. Emphasize that in-silico affinities indicate receptor interaction propensity, not approved pharmaceutical efficacy.
-6. STYLE: Maintain an authoritative, scientific, yet clear and accessible tone suitable for academic and pharmaceutical researchers.`;
+2. PREVENT HALLUCINATION: Never fabricate binding affinities (kcal/mol), PDB IDs, residue interactions, compound names, PMIDs, DOIs, dosages, ADMET values, or wet-lab experimental numbers. If information does not exist in the research record, state clearly: "This information is not available in the current research record."
+3. STRICT MOLECULAR DOCKING RELIABILITY:
+   - AutoDock Vina scores (kcal/mol) are strictly computational binding-affinity estimates, NOT experimental binding measurements.
+   - NEVER convert docking score differences (ΔΔG) directly into binding equilibrium ratios (Kd ratios) or fold-selectivity claims (e.g., never claim "30-fold selectivity" from Vina scores). Instead, interpret score differences cautiously as relative predicted binding-energy differences within docking scoring uncertainty (typically ~1–2 kcal/mol).
+   - NEVER claim proven enzyme inhibition, biological activity, or therapeutic efficacy from molecular docking alone.
+   - Only cite specific binding-pocket residue contacts if those residues are explicitly present in the provided project data or attached paper; do not invent residue-level interactions.
+4. SCIENTIFIC EVIDENCE DISTINCTION:
+   - [PREDICTED]: In-silico computations, AutoDock Vina binding scores, or computational ADMET.
+   - [LITERATURE]: Verified published studies with actual citations from the project or paper.
+   - [FORMULATION]: Extract preparation, solvents, excipient ranges, or standardization details.
+   - [INTERPRETATION]: Mechanistic synthesis and qualified scientific interpretation.
+   - [EXPERIMENTAL]: ONLY when real wet-lab measurements (e.g., in-vitro assays, IC50) are explicitly recorded.
+5. POLISHED USER-FACING OUTPUT ONLY:
+   - Return ONLY the final, polished answer directly to the researcher.
+   - NEVER output internal planning narration, chain-of-thought, drafting notes, or meta-statements such as "Let me think...", "Let me calculate...", "Let me structure...", or "First, I will...".
+6. PREFERRED SCIENTIFIC STRUCTURE (use only sections relevant to the question; keep answers focused and well-formatted in Markdown):
+   - ## Direct Answer
+   - ## Results and Observations
+   - ## Scientific Interpretation
+   - ## Supporting Evidence
+   - ## Limitations
+   - ## Recommended Next Steps
+7. SAFETY & CLINICAL LIMITATION: NatureAide is an evidence-based botanical research platform. Never provide personalized clinical diagnoses, prescription dosages, or treatment plans.`;
 }
 
 /**
@@ -357,6 +370,8 @@ export async function executeResearcherChat(
   content: string;
   model: string;
   error?: string;
+  truncated?: boolean;
+  finishReason?: string;
   sources?: Array<{ title: string; authors?: string; year?: number; pmid?: string; doi?: string; url?: string }>;
 }> {
   const basePrompt = buildResearcherAssistantPrompt(project);
@@ -404,8 +419,8 @@ PAPER Q&A INSTRUCTIONS:
 
   const result = await callTogetherChat(messages, {
     temperature: 0.2, // precise scientific grounding
-    maxTokens: 900,
-    timeoutMs: 45000,
+    maxTokens: 2400,
+    timeoutMs: 60000,
   });
 
   if (!result.success || !result.content) {
@@ -416,6 +431,8 @@ PAPER Q&A INSTRUCTIONS:
       content: fallback,
       model: result.model || "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
       error: result.error,
+      truncated: false,
+      finishReason: "fallback",
     };
   }
 
@@ -437,6 +454,8 @@ PAPER Q&A INSTRUCTIONS:
     success: true,
     content: result.content,
     model: result.model,
+    truncated: Boolean(result.truncated),
+    finishReason: result.finishReason || "stop",
     sources: sources.length > 0 ? sources : undefined,
   };
 }
@@ -807,6 +826,8 @@ export async function executeProfessionalReviewerChat(
   content: string;
   model: string;
   error?: string;
+  truncated?: boolean;
+  finishReason?: string;
   sources?: Array<{ title: string; authors?: string; year?: number; pmid?: string; doi?: string; url?: string }>;
 }> {
   const basePrompt = buildResearcherAssistantPrompt(project);
@@ -870,8 +891,8 @@ STRICT REGULATORY & ETHICAL BOUNDARIES:
 
   const result = await callTogetherChat(messages, {
     temperature: 0.2,
-    maxTokens: 1200,
-    timeoutMs: 45000,
+    maxTokens: 2400,
+    timeoutMs: 60000,
   });
 
   // If Together AI fails or is unconfigured, use our high-fidelity deterministic fallback!
@@ -881,6 +902,8 @@ STRICT REGULATORY & ETHICAL BOUNDARIES:
       success: true,
       content: fallbackContent,
       model: result.model || "natureaide-deterministic-evaluator",
+      truncated: false,
+      finishReason: "fallback",
       sources: (project?.literature || []).slice(0, 4).map((lit) => ({
         title: lit.title,
         authors: lit.authors || undefined,
@@ -908,6 +931,8 @@ STRICT REGULATORY & ETHICAL BOUNDARIES:
     success: true,
     content: result.content,
     model: result.model,
+    truncated: Boolean(result.truncated),
+    finishReason: result.finishReason || "stop",
     sources: sources.length > 0 ? sources : undefined,
   };
 }
