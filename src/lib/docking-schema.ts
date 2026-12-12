@@ -112,4 +112,26 @@ async function migrate() {
        ENUM('MANUAL_ENTRY','UPLOADED_RESULT','NOT_YET_RUN','VINA') NOT NULL DEFAULT 'NOT_YET_RUN'`
     );
   }
+
+  // Ensure insilico_results has Stage 2 screening metadata columns & enum value
+  const insilicoCols: Array<[string, string]> = [
+    ["analysisCategory", "VARCHAR(120) NULL"],
+    ["engineTool", "VARCHAR(191) NULL"],
+    ["engineVersion", "VARCHAR(100) NULL"],
+    ["resultProvenance", "VARCHAR(64) NULL"],
+  ];
+  for (const [name, def] of insilicoCols) await addColumn("insilico_results", name, def);
+
+  const [irEnumRows]: any = await pool.query(
+    `SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'insilico_results' AND COLUMN_NAME = 'dataSource'`
+  );
+  const irEnumType = String(irEnumRows[0]?.t || "");
+  if (irEnumType && !irEnumType.includes("'SYSTEM_CALCULATED'")) {
+    await pool.query(
+      `ALTER TABLE insilico_results MODIFY COLUMN dataSource
+       ENUM('MANUAL_ENTRY','EXTERNAL_UPLOAD','SYSTEM_PENDING','SYSTEM_CALCULATED')
+       NOT NULL DEFAULT 'MANUAL_ENTRY'`
+    );
+  }
 }
