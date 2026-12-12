@@ -106,6 +106,7 @@ export async function ensureV2ResearchSchema() {
       { name: "excipientMassSum", type: "DECIMAL(12, 4) NULL" },
       { name: "massBalanceStatus", type: "VARCHAR(100) NULL" },
       { name: "stabilityObservations", type: "TEXT NULL" },
+      { name: "batchCompositionJson", type: "MEDIUMTEXT NULL" },
     ];
     for (const col of batchAnalysisCols) {
       try {

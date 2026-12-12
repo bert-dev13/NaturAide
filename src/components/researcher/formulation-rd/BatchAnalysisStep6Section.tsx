@@ -19,6 +19,12 @@ import {
   BatchQcMeasurement,
   buildDeterministicQcSuggestions,
 } from "@/lib/batch-ai-service";
+import {
+  BatchIngredientSpec,
+  buildInitialBatchIngredients,
+  computeBatchComposition,
+  formatRecommendedRange,
+} from "@/lib/batch-composition-helpers";
 import { LiteratureItem } from "./BotanicalStep1Section";
 
 /** Compact display name for QC rows (full scientific name retained in data). */
@@ -99,6 +105,7 @@ export interface BatchRecord {
   excipientMassSum?: number | null;
   massBalanceStatus?: string | null;
   stabilityObservations?: string | null;
+  batchCompositionJson?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -216,7 +223,7 @@ export default function BatchAnalysisStep6Section({
     return parsedDefaultBatchSize;
   }, [selectedBatch, parsedDefaultBatchSize]);
 
-  // Synchronized active components from Step 5
+  // Synchronized formulation components from Step 5 (used only for new/unrecorded batches)
   const [activeComponents, setActiveComponents] = useState<any[]>(() => {
     return Array.isArray(components) && components.length > 0 ? components : [];
   });
@@ -228,37 +235,110 @@ export default function BatchAnalysisStep6Section({
   }, [components]);
 
   // =========================================================================
-  // 2. CONCENTRATION UNIFICATION (ZERO MISMATCH GUARANTEE)
+  // 2. RESEARCHER-DEFINED EXACT BATCH INGREDIENT VALUES (PER-BATCH STATE)
   // =========================================================================
+  const savedBatchSnapshot = useMemo<any[] | null>(() => {
+    if (!selectedBatch) return null;
+    if (selectedBatch.batchCompositionJson) {
+      try {
+        const parsed = JSON.parse(selectedBatch.batchCompositionJson);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed?.ingredients) && parsed.ingredients.length > 0) return parsed.ingredients;
+      } catch {
+        // fallback to notes JSON
+      }
+    }
+    if (selectedBatch.notes) {
+      try {
+        const parsed = JSON.parse(selectedBatch.notes);
+        if (Array.isArray(parsed?.batchComposition?.ingredients) && parsed.batchComposition.ingredients.length > 0) {
+          return parsed.batchComposition.ingredients;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  }, [selectedBatch]);
+
+  const [batchIngredients, setBatchIngredients] = useState<BatchIngredientSpec[]>(() =>
+    buildInitialBatchIngredients(components, savedBatchSnapshot)
+  );
+  const [valuesConfirmed, setValuesConfirmed] = useState<boolean>(() => Boolean(savedBatchSnapshot));
+
+  // Re-initialize batch ingredients when switching batches or when Step 5 components load for a new batch
+  useEffect(() => {
+    if (savedBatchSnapshot) {
+      setBatchIngredients(buildInitialBatchIngredients(activeComponents, savedBatchSnapshot));
+      setValuesConfirmed(true);
+    } else {
+      setBatchIngredients((prev) => {
+        if (prev.length > 0 && prev.some((item) => item.actualValue !== null)) {
+          // Preserve in-progress researcher edits while syncing updated Step 5 recommended ranges
+          const fresh = buildInitialBatchIngredients(activeComponents, null);
+          return fresh.map((f) => {
+            const match = prev.find((p) => p.name.toLowerCase() === f.name.toLowerCase());
+            return match ? { ...f, actualValue: match.actualValue } : f;
+          });
+        }
+        return buildInitialBatchIngredients(activeComponents, null);
+      });
+    }
+  }, [selectedBatchId, savedBatchSnapshot, activeComponents]);
+
+  const handleUpdateActualIngredientValue = (index: number, raw: string) => {
+    if (readOnly) return;
+    setValuesConfirmed(false);
+    setBatchIngredients((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (raw.trim() === "") return { ...item, actualValue: null };
+        const parsed = Number.parseFloat(raw);
+        if (!Number.isFinite(parsed)) return item;
+        return { ...item, actualValue: Math.max(0, parsed) };
+      })
+    );
+  };
+
+  // =========================================================================
+  // 3. BATCH COMPOSITION CALCULATIONS FROM RESEARCHER-ENTERED EXACT VALUES
+  // =========================================================================
+  const computedBatch = useMemo(
+    () => computeBatchComposition(batchIngredients, batchSizeGrams),
+    [batchIngredients, batchSizeGrams]
+  );
+
+  const normalizedIngredients = useMemo(() => {
+    return computedBatch.ingredients.map((ing) => ({
+      id: ing.id,
+      name: ing.name,
+      role: ing.role,
+      type: ing.type,
+      isVehicle: ing.isVehicle,
+      isPhAdjuster: ing.isPhAdjuster,
+      recommendedMin: ing.recommendedMin,
+      recommendedMax: ing.recommendedMax,
+      unit: ing.unit,
+      sourceReference: ing.sourceReference ?? null,
+      targetPercentage: ing.effectivePercentage,
+      targetMassGrams: ing.calculatedMassGrams,
+      actualValue: ing.actualValue,
+      actualPercentage: ing.effectivePercentage,
+      actualMassGrams: ing.calculatedMassGrams,
+      rangeStatus: ing.rangeStatus,
+      validationMessage: ing.validationMessage,
+      status: ing.actualValue !== null || ing.rangeStatus === "QS_AUTO" ? "Confirmed" : "Pending",
+    }));
+  }, [computedBatch]);
+
   const currentActivePct = useMemo(() => {
-    // 1. If batch record has activeConcentrationPercent
+    if (computedBatch.activePercentage > 0) return computedBatch.activePercentage;
     if (selectedBatch?.activeConcentrationPercent) {
       const num = Number(selectedBatch.activeConcentrationPercent);
       if (!isNaN(num) && num > 0) return num;
     }
-
-    // 2. If batchNumber contains an explicit concentration code (e.g. BATCH-10PCT)
-    if (selectedBatch?.batchNumber) {
-      const codeMatch = selectedBatch.batchNumber.match(/(\d+(\.\d+)?)PCT/i);
-      if (codeMatch) return parseFloat(codeMatch[1]);
-    }
-
-    // 3. Fallback to active constituent concentration from Step 5 components
-    const activeComp = activeComponents.find(
-      (c) =>
-        c.componentType === "ACTIVE" ||
-        c.componentType === "ACTIVE_EXTRACT" ||
-        (c.roleOrFunction || c.roleInFormulation || c.role || "").toLowerCase().includes("active") ||
-        (c.componentName || c.ingredientName || c.name || "").toLowerCase().includes("extract")
-    );
-    if (activeComp) {
-      const raw = activeComp.concentrationValue ?? activeComp.concentration ?? activeComp.targetPercentage;
-      const num = parseFloat(String(raw).replace(/[^0-9.]/g, ""));
-      if (!isNaN(num) && num > 0) return num;
-    }
-
-    return 5.0;
-  }, [selectedBatch, activeComponents]);
+    return 0;
+  }, [computedBatch.activePercentage, selectedBatch]);
 
   // Friendly dosage form name (e.g. Hydrogel)
   const displayDosageForm = useMemo(() => {
@@ -270,90 +350,9 @@ export default function BatchAnalysisStep6Section({
     return dt;
   }, [dosageFormType]);
 
-  // =========================================================================
-  // 3. AUTOMATIC BATCH RECIPE CALCULATION & VEHICLE REBALANCING
-  // =========================================================================
-  const normalizedIngredients = useMemo(() => {
-    if (!Array.isArray(activeComponents) || activeComponents.length === 0) {
-      return [];
-    }
-
-    // Identify active and vehicle components
-    let activeIdx = activeComponents.findIndex(
-      (c) =>
-        c.componentType === "ACTIVE" ||
-        c.componentType === "ACTIVE_EXTRACT" ||
-        (c.roleOrFunction || c.roleInFormulation || c.role || "").toLowerCase().includes("active") ||
-        (c.componentName || c.ingredientName || c.name || "").toLowerCase().includes("extract")
-    );
-    if (activeIdx === -1) activeIdx = 0;
-
-    let vehicleIdx = activeComponents.findIndex(
-      (c, idx) =>
-        idx !== activeIdx &&
-        (c.componentType === "VEHICLE" ||
-          c.isVehicle ||
-          (c.roleOrFunction || c.roleInFormulation || c.role || "").toLowerCase().includes("vehicle") ||
-          (c.roleOrFunction || c.roleInFormulation || c.role || "").toLowerCase().includes("q.s") ||
-          (c.componentName || c.ingredientName || c.name || "").toLowerCase().includes("water"))
-    );
-
-    // Sum fixed excipients
-    let fixedExcipientsSum = 0;
-    activeComponents.forEach((c, idx) => {
-      if (idx !== activeIdx && idx !== vehicleIdx) {
-        const raw = c.concentrationValue ?? c.concentration ?? c.targetPercentage ?? 0;
-        const val = typeof raw === "number" ? raw : parseFloat(String(raw).replace(/[^0-9.]/g, "")) || 0;
-        fixedExcipientsSum += val;
-      }
-    });
-
-    const mapped = activeComponents.map((c, idx) => {
-      const name = c.componentName || c.ingredientName || c.name || `Ingredient ${idx + 1}`;
-      const role = c.roleOrFunction || c.roleInFormulation || c.role || "Compounding Excipient";
-      const type = c.componentType || c.type || "EXCIPIENT";
-
-      let targetPct = 0;
-      if (idx === activeIdx) {
-        targetPct = currentActivePct;
-      } else if (idx === vehicleIdx) {
-        targetPct = Math.max(0, 100.0 - currentActivePct - fixedExcipientsSum);
-      } else {
-        const raw = c.concentrationValue ?? c.concentration ?? c.targetPercentage ?? 0;
-        targetPct = typeof raw === "number" ? raw : parseFloat(String(raw).replace(/[^0-9.]/g, "")) || 0;
-      }
-
-      const targetMass = (batchSizeGrams * targetPct) / 100;
-
-      return {
-        id: c.id || idx + 1,
-        name,
-        role,
-        type,
-        targetPercentage: targetPct,
-        targetMassGrams: targetMass,
-        actualPercentage: null,
-        actualMassGrams: null,
-        status: "Planned",
-      };
-    });
-
-    // Drop empty / duplicate zero rows so the recipe stays readable
-    return mapped.filter((ing) => ing.targetPercentage > 0.001 || ing.targetMassGrams > 0.001);
-  }, [activeComponents, currentActivePct, batchSizeGrams]);
-
-  // Mass balance validation sums
-  const totalRecipePercentage = useMemo(() => {
-    return normalizedIngredients.reduce((sum, ing) => sum + ing.targetPercentage, 0);
-  }, [normalizedIngredients]);
-
-  const totalRecipeMass = useMemo(() => {
-    return normalizedIngredients.reduce((sum, ing) => sum + ing.targetMassGrams, 0);
-  }, [normalizedIngredients]);
-
-  const activeMass = useMemo(() => {
-    return (batchSizeGrams * currentActivePct) / 100;
-  }, [batchSizeGrams, currentActivePct]);
+  const totalRecipePercentage = computedBatch.totalPercentage;
+  const totalRecipeMass = computedBatch.totalMassGrams;
+  const activeMass = computedBatch.activeMassGrams;
 
   // =========================================================================
   // 4. QUALITY CONTROL: INDEPENDENT REAL & SAMPLE DATA STATES
@@ -520,7 +519,17 @@ export default function BatchAnalysisStep6Section({
   const handleAnalyzeMyBatch = async () => {
     if (readOnly) return;
     if (normalizedIngredients.length === 0) {
-      setErrorMessage("No formulation ingredients found. Please complete Step 5 Formulation Builder first.");
+      setErrorMessage("No formulation ingredients found. Please complete Step 5 Formulation Development first.");
+      return;
+    }
+    if (computedBatch.missingCount > 0) {
+      setErrorMessage(
+        `Enter actual concentration or quantity values for all ${computedBatch.missingCount} remaining ingredient(s) before analyzing the batch.`
+      );
+      return;
+    }
+    if (!valuesConfirmed) {
+      setErrorMessage("Please review and confirm your actual batch ingredient values before running batch analysis.");
       return;
     }
 
@@ -535,6 +544,17 @@ export default function BatchAnalysisStep6Section({
         formulationVersion: formVersion,
         isPrepared: activeTestedCount > 0,
         ingredients: normalizedIngredients,
+        batchComposition: {
+          batchSizeGrams,
+          confirmedByResearcher: valuesConfirmed,
+          confirmedAt: new Date().toISOString(),
+          totalPercentage: totalRecipePercentage,
+          totalMassGrams: totalRecipeMass,
+          activePercentage: currentActivePct,
+          activeMassGrams: activeMass,
+          outOfRangeCount: computedBatch.outOfRangeCount,
+          ingredients: normalizedIngredients,
+        },
         qcMeasurements: displayedQcTests,
         isSimulated: isSampleMode, // STRICT SEPARATION: never flag real measurements as simulated or vice versa
       };
@@ -751,76 +771,193 @@ export default function BatchAnalysisStep6Section({
         </AnimatePresence>
       </motion.section>
 
-      {/* Batch Recipe */}
+      {/* Batch Preparation & Exact Ingredient Values */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.04, ease: easeOut }}
-        className="space-y-2 rounded-2xl border border-[#d7e4dc]/90 bg-white p-3 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-4"
+        className="space-y-3 rounded-2xl border border-[#d7e4dc]/90 bg-white p-3 shadow-[0_1px_2px_rgba(15,44,32,0.04)] sm:p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8f0eb] pb-2.5">
-          <h3 className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#0f2c20]">
-            <Layers className="h-4 w-4 text-emerald-700" />
-            Batch Recipe
-          </h3>
-          {isMassBalanced ? (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
-              <CheckCircle2 className="h-3 w-3" />
-              100% balanced · {totalRecipeMass.toFixed(2)} g
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-              <AlertCircle className="h-3 w-3" />
-              {totalRecipePercentage.toFixed(1)}% · {totalRecipeMass.toFixed(2)} g
-            </span>
-          )}
+          <div>
+            <h3 className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#0f2c20]">
+              <Layers className="h-4 w-4 text-emerald-700" />
+              Actual Batch Composition (Researcher-Defined Values)
+            </h3>
+            <p className="mt-0.5 text-[11px] text-[#6d7f76]">
+              Enter the exact concentration or quantity used for each ingredient in this batch. Recommended ranges from Formulation Development are shown for validation.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {computedBatch.outOfRangeCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                <AlertCircle className="h-3 w-3 text-amber-600" />
+                {computedBatch.outOfRangeCount} outside recommended range
+              </span>
+            )}
+            {isMassBalanced ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
+                <CheckCircle2 className="h-3 w-3" />
+                100% balanced · {totalRecipeMass.toFixed(2)} g
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                <AlertCircle className="h-3 w-3" />
+                {totalRecipePercentage.toFixed(2)}% · {totalRecipeMass.toFixed(2)} g
+              </span>
+            )}
+          </div>
         </div>
 
         {hasRecipe ? (
-          <div className="overflow-x-auto rounded-xl border border-[#d7e4dc]/90">
-            <table className="w-full min-w-[28rem] text-left text-xs">
-              <thead className="border-b border-[#e8f0eb] bg-[#f7faf8] text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
-                <tr>
-                  <th className="px-2.5 py-1.5 font-bold">Ingredient</th>
-                  <th className="hidden px-2.5 py-1.5 font-bold sm:table-cell">Role</th>
-                  <th className="px-2.5 py-1.5 font-bold text-right">Concentration</th>
-                  <th className="px-2.5 py-1.5 font-bold text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e8f0eb]">
-                {normalizedIngredients.map((ing) => (
-                  <tr key={ing.id} className="hover:bg-[#f7faf8]">
-                    <td className="px-2.5 py-1.5">
-                      <span className="block font-semibold text-[#0f2c20]">{ing.name}</span>
-                      <span className="text-[10px] text-[#8aa094] sm:hidden">{ing.role}</span>
+          <>
+            <div className="overflow-x-auto rounded-xl border border-[#d7e4dc]/90">
+              <table className="w-full min-w-[38rem] text-left text-xs">
+                <thead className="border-b border-[#e8f0eb] bg-[#f7faf8] text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
+                  <tr>
+                    <th className="px-2.5 py-2 font-bold">Ingredient</th>
+                    <th className="px-2.5 py-2 font-bold whitespace-nowrap">Recommended Range</th>
+                    <th className="px-2.5 py-2 font-bold text-right whitespace-nowrap">Actual Used (Researcher Input)</th>
+                    <th className="px-2.5 py-2 font-bold text-right whitespace-nowrap">Batch Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e8f0eb]">
+                  {normalizedIngredients.map((ing, idx) => {
+                    const rangeText = formatRecommendedRange(
+                      ing.recommendedMin,
+                      ing.recommendedMax,
+                      ing.unit,
+                      ing.isVehicle,
+                      ing.isPhAdjuster
+                    );
+                    const isOutOfRange =
+                      ing.rangeStatus === "BELOW_MIN" || ing.rangeStatus === "ABOVE_MAX";
+                    const isMissing = ing.rangeStatus === "MISSING";
+                    const isInRange = ing.rangeStatus === "WITHIN_RANGE";
+
+                    return (
+                      <tr key={`${ing.id}-${idx}`} className="hover:bg-[#f7faf8]/80">
+                        <td className="px-2.5 py-2 align-top">
+                          <span className="block font-semibold text-[#0f2c20]">{ing.name}</span>
+                          <span className="text-[10px] text-[#6d7f76]">{ing.role}</span>
+                        </td>
+                        <td className="px-2.5 py-2 align-top">
+                          <span className="inline-flex items-center rounded-md border border-[#d7e4dc] bg-[#f7faf8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0f2c20]">
+                            {rangeText}
+                          </span>
+                        </td>
+                        <td className="px-2.5 py-2 align-top text-right">
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {readOnly ? (
+                                <span className="font-mono text-[11px] font-semibold text-[#0f2c20]">
+                                  {ing.actualValue !== null
+                                    ? `${ing.actualValue} ${ing.unit}`
+                                    : ing.rangeStatus === "QS_AUTO"
+                                      ? `Auto (${ing.targetPercentage.toFixed(2)}% q.s.)`
+                                      : "—"}
+                                </span>
+                              ) : (
+                                <>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    placeholder={ing.isVehicle ? "Auto q.s." : "Enter value"}
+                                    aria-label={`Actual ${ing.name} concentration or quantity`}
+                                    value={ing.actualValue !== null ? ing.actualValue : ""}
+                                    onChange={(e) => handleUpdateActualIngredientValue(idx, e.target.value)}
+                                    className={`h-8 w-24 rounded-md border px-2 text-right font-mono text-[11px] font-bold outline-none transition focus:ring-2 ${
+                                      isOutOfRange
+                                        ? "border-amber-400 bg-amber-50 text-amber-950 focus:border-amber-500 focus:ring-amber-500/20"
+                                        : isMissing
+                                          ? "border-amber-300 bg-amber-50/40 text-[#0f2c20] focus:border-emerald-600 focus:ring-emerald-600/15"
+                                          : isInRange
+                                            ? "border-emerald-300 bg-emerald-50/30 text-[#0f2c20] focus:border-emerald-600 focus:ring-emerald-600/15"
+                                            : "border-[#d5e3da] bg-[#fbfdfb] text-[#0f2c20] focus:border-emerald-600 focus:ring-emerald-600/15"
+                                    }`}
+                                  />
+                                  <span className="w-11 text-left font-mono text-[10px] font-semibold text-[#6d7f76]">
+                                    {ing.unit}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            {isInRange && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Within recommended range
+                              </span>
+                            )}
+                            {isOutOfRange && ing.validationMessage && (
+                              <span className="inline-flex items-center gap-1 text-right text-[10px] font-semibold text-amber-800">
+                                <AlertCircle className="h-3 w-3 shrink-0 text-amber-600" />
+                                {ing.validationMessage}
+                              </span>
+                            )}
+                            {ing.rangeStatus === "QS_AUTO" && (
+                              <span className="text-[10px] text-[#6d7f76]">
+                                Auto-balanced q.s. ({ing.targetPercentage.toFixed(2)}%)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-2.5 py-2 align-top text-right font-mono text-[11px] font-semibold text-emerald-800">
+                          {ing.targetMassGrams.toFixed(2)} g
+                          <span className="block text-[10px] font-normal text-[#8aa094]">
+                            {ing.targetPercentage.toFixed(2)}%
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-[#e8f0eb] bg-[#f7faf8] text-xs font-bold text-[#0f2c20]">
+                    <td className="px-2.5 py-2" colSpan={2}>
+                      Total Batch Composition
                     </td>
-                    <td className="hidden px-2.5 py-1.5 text-[11px] text-[#6d7f76] sm:table-cell">
-                      {ing.role}
+                    <td className="px-2.5 py-2 text-right font-mono">
+                      {totalRecipePercentage.toFixed(2)}%
                     </td>
-                    <td className="px-2.5 py-1.5 text-right font-mono text-[11px] text-[#0f2c20]">
-                      {ing.targetPercentage.toFixed(2)}%
-                    </td>
-                    <td className="px-2.5 py-1.5 text-right font-mono text-[11px] font-semibold text-emerald-800">
-                      {ing.targetMassGrams.toFixed(2)} g
+                    <td className="px-2.5 py-2 text-right font-mono">
+                      {totalRecipeMass.toFixed(2)} g
                     </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-[#e8f0eb] bg-[#f7faf8] text-xs font-bold text-[#0f2c20]">
-                  <td className="px-2.5 py-2" colSpan={2}>
-                    Total
-                  </td>
-                  <td className="px-2.5 py-2 text-right font-mono">
-                    {totalRecipePercentage.toFixed(2)}%
-                  </td>
-                  <td className="px-2.5 py-2 text-right font-mono">
-                    {totalRecipeMass.toFixed(2)} g
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </tfoot>
+              </table>
+            </div>
+
+            {!readOnly && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e0ebe4] bg-[#f7faf8] px-3 py-2 text-[11px]">
+                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#0f2c20]">
+                  <input
+                    type="checkbox"
+                    checked={valuesConfirmed}
+                    onChange={(e) => {
+                      setValuesConfirmed(e.target.checked);
+                      if (e.target.checked) setErrorMessage(null);
+                    }}
+                    disabled={computedBatch.missingCount > 0}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 disabled:opacity-50"
+                  />
+                  <span>
+                    I confirm these exact ingredient values for batch <span className="font-mono">{batchNumber}</span>
+                    {computedBatch.outOfRangeCount > 0
+                      ? " (including intentional out-of-range experimental adjustments)"
+                      : ""}
+                  </span>
+                </label>
+                <span className="text-[10px] text-[#6d7f76]">
+                  {computedBatch.missingCount > 0
+                    ? `${computedBatch.missingCount} ingredient value(s) remaining`
+                    : valuesConfirmed
+                      ? "Confirmed · saved independently per batch"
+                      : "Confirm values before analyzing batch"}
+                </span>
+              </div>
+            )}
+          </>
         ) : (
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
             <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />

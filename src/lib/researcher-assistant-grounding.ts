@@ -59,6 +59,16 @@ export interface ProjectResearchRecord {
   } | null;
 }
 
+async function safeQueryRows(sql: string, params: unknown[]): Promise<any[]> {
+  try {
+    const [rows]: any = await pool.query(sql, params);
+    return Array.isArray(rows) ? rows : [];
+  } catch (err) {
+    console.warn("[researcher-assistant-grounding] Optional query skipped:", (err as Error)?.message);
+    return [];
+  }
+}
+
 /**
  * Retrieve comprehensive, verified research records across Stages 1–6 for a project.
  */
@@ -86,7 +96,7 @@ export async function retrieveProjectResearchRecord(
     const p = projectRows[0];
 
     // 2. Fetch Stage 2 compounds
-    const [compoundRows]: any = await pool.query(
+    const compoundRows = await safeQueryRows(
       `SELECT compoundName as name, molecularFormula as formula, molecularWeight as mw, smiles, pubchemId
        FROM research_compounds
        WHERE projectId = ?
@@ -95,43 +105,42 @@ export async function retrieveProjectResearchRecord(
     );
 
     // 3. Fetch Stage 3 docking runs
-    const [dockingRows]: any = await pool.query(
+    const dockingRows = await safeQueryRows(
       `SELECT ligandName as ligand, targetProtein as target, pdbId, bindingAffinity as affinity, poseCount, engineStatus
        FROM docking_runs
        WHERE projectId = ?
-       ORDER BY CAST(bindingAffinity AS DECIMAL(10,3)) ASC`,
+       ORDER BY CAST(bindingAffinity AS DECIMAL(10,3)) ASC, id DESC`,
       [projectId]
     );
 
-    // 4. Fetch Stage 4 formulation & safety
-    const [formulationRows]: any = await pool.query(
-      `SELECT f.title as extractName, f.plantMaterial, f.solvent, f.extractionMethod
-       FROM formulations f
-       WHERE f.projectId = ?
-       ORDER BY f.id DESC LIMIT 1`,
+    // 4. Fetch Stage 4 formulation & extraction
+    const formulationRows = await safeQueryRows(
+      `SELECT rf.formulationName as extractName,
+              COALESCE(rf.dosageFormType, rf.formulationType) as plantMaterial,
+              rpd.extractionSolvent as solvent,
+              rpd.extractionMethod as extractionMethod
+       FROM research_formulations rf
+       LEFT JOIN research_plant_data rpd ON rf.projectId = rpd.projectId
+       WHERE rf.projectId = ?
+       ORDER BY rf.id DESC LIMIT 1`,
       [projectId]
     );
 
-    const [formComponents]: any = await pool.query(
-      `SELECT compoundName, concentration FROM formulation_components WHERE projectId = ?`,
+    const formComponents = await safeQueryRows(
+      `SELECT componentName, concentration FROM formulation_components WHERE projectId = ?`,
       [projectId]
     );
 
-    const [safetyRows]: any = await pool.query(
-      `SELECT safetyClass, summary, contraindications
+    const safetyRows = await safeQueryRows(
+      `SELECT contraindications, knownAdverseEffects, drugInteractions
        FROM safety_assessments
        WHERE projectId = ?
        ORDER BY id DESC LIMIT 1`,
       [projectId]
     );
 
-    const [safetyConcerns]: any = await pool.query(
-      `SELECT concernType, description FROM safety_concerns WHERE projectId = ?`,
-      [projectId]
-    );
-
     // 5. Fetch verified literature & evidence items
-    const [litRows]: any = await pool.query(
+    const litRows = await safeQueryRows(
       `SELECT DISTINCT title, authors, publicationYear as year, journalOrSource as journal, pmid, doi
        FROM project_evidence_items
        WHERE projectId = ? AND (evidenceClass = 'LITERATURE' OR stageKey = 'plant-literature')
@@ -142,35 +151,53 @@ export async function retrieveProjectResearchRecord(
     // Fallback to literature_references if project_evidence_items is empty
     let literatureList = litRows;
     if (literatureList.length === 0) {
-      const [refRows]: any = await pool.query(
-        `SELECT title, authors, publicationYear as year, journal, pmid, doi
+      literatureList = await safeQueryRows(
+        `SELECT title, authors, year,
+                COALESCE(journalSource, journal) as journal,
+                COALESCE(pubmedId, pmid) as pmid,
+                COALESCE(doiOrUrl, doi) as doi
          FROM literature_references
          WHERE projectId = ?
-         ORDER BY publicationYear DESC LIMIT 8`,
+         ORDER BY year DESC LIMIT 8`,
         [projectId]
       );
-      literatureList = refRows;
     }
 
-    // 6. Fetch Stage 5 dossier completion
-    const [dossierRows]: any = await pool.query(
-      `SELECT conclusion, limitations, finalResearchVersion as version
-       FROM research_completion_records
-       WHERE projectId = ?
-       ORDER BY id DESC LIMIT 1`,
+    // 6. Fetch Stage 5 dossier & completion summary
+    const dossierRows = await safeQueryRows(
+      `SELECT rd.executiveSummary, rd.currentVersionTag as version,
+              rc.abstract, rc.scientificInterpretation, rc.conclusion, rc.limitations
+       FROM research_dossiers rd
+       LEFT JOIN research_completions rc ON rd.projectId = rc.projectId
+       WHERE rd.projectId = ?
+       ORDER BY rd.id DESC LIMIT 1`,
       [projectId]
     );
 
+    const completionRows =
+      dossierRows.length === 0
+        ? await safeQueryRows(
+            `SELECT abstract, scientificInterpretation, conclusion, limitations,
+                    approvedVersionTag as version
+             FROM research_completions
+             WHERE projectId = ?
+             ORDER BY id DESC LIMIT 1`,
+            [projectId]
+          )
+        : [];
+
     // 7. Fetch Stage 6 review records
-    const [reviewDecisionRows]: any = await pool.query(
+    const reviewDecisionRows = await safeQueryRows(
       `SELECT decision FROM review_decisions WHERE projectId = ? ORDER BY id DESC LIMIT 1`,
       [projectId]
     );
 
-    const [feedbackRows]: any = await pool.query(
+    const feedbackRows = await safeQueryRows(
       `SELECT comment FROM review_feedback WHERE projectId = ? ORDER BY createdAt DESC LIMIT 5`,
       [projectId]
     );
+
+    const summaryRow = dossierRows[0] || completionRows[0] || null;
 
     return {
       id: p.id,
@@ -184,26 +211,41 @@ export async function retrieveProjectResearchRecord(
       plantCategory: p.plantCategory,
       plantPartsUsed: p.plantPartsUsed,
       traditionalUses: p.traditionalUses,
-      compounds: compoundRows || [],
-      dockingRuns: dockingRows || [],
-      formulation: formulationRows.length > 0 ? {
-        extractName: formulationRows[0].extractName,
-        plantMaterial: formulationRows[0].plantMaterial,
-        solvent: formulationRows[0].solvent,
-        extractionMethod: formulationRows[0].extractionMethod,
-        components: formComponents.map((c: any) => `${c.compoundName}${c.concentration ? ` (${c.concentration})` : ""}`),
-      } : null,
-      safety: safetyRows.length > 0 ? {
-        classification: safetyRows[0].safetyClass,
-        concerns: safetyConcerns.map((sc: any) => `${sc.concernType}: ${sc.description}`),
-        contraindications: safetyRows[0].contraindications ? [safetyRows[0].contraindications] : [],
-      } : null,
-      literature: literatureList || [],
-      dossierSummary: dossierRows.length > 0 ? {
-        conclusion: dossierRows[0].conclusion,
-        limitations: dossierRows[0].limitations,
-        version: dossierRows[0].version,
-      } : null,
+      compounds: compoundRows,
+      dockingRuns: dockingRows,
+      formulation:
+        formulationRows.length > 0
+          ? {
+              extractName: formulationRows[0].extractName,
+              plantMaterial: formulationRows[0].plantMaterial,
+              solvent: formulationRows[0].solvent,
+              extractionMethod: formulationRows[0].extractionMethod,
+              components: formComponents.map(
+                (c: any) => `${c.componentName}${c.concentration ? ` (${c.concentration})` : ""}`
+              ),
+            }
+          : null,
+      safety:
+        safetyRows.length > 0
+          ? {
+              classification: "Documented Safety Assessment",
+              concerns: [safetyRows[0].knownAdverseEffects, safetyRows[0].drugInteractions].filter(Boolean),
+              contraindications: safetyRows[0].contraindications ? [safetyRows[0].contraindications] : [],
+            }
+          : null,
+      literature: literatureList,
+      dossierSummary: summaryRow
+        ? {
+            conclusion:
+              summaryRow.executiveSummary ||
+              summaryRow.conclusion ||
+              summaryRow.scientificInterpretation ||
+              summaryRow.abstract ||
+              null,
+            limitations: summaryRow.limitations || null,
+            version: summaryRow.version || "v1.0",
+          }
+        : null,
       reviewStatus: {
         decision: reviewDecisionRows.length > 0 ? reviewDecisionRows[0].decision : null,
         reviewerFeedback: feedbackRows.map((f: any) => f.comment),
@@ -432,7 +474,7 @@ export async function retrieveProjectForReviewer(
     const p = projectRows[0];
 
     // Fetch Stage 2 compounds
-    const [compoundRows]: any = await pool.query(
+    const compoundRows = await safeQueryRows(
       `SELECT compoundName as name, molecularFormula as formula, molecularWeight as mw, smiles, pubchemId
        FROM research_compounds
        WHERE projectId = ?
@@ -441,18 +483,20 @@ export async function retrieveProjectForReviewer(
     );
 
     // Fetch Stage 3 docking runs
-    const [dockingRows]: any = await pool.query(
+    const dockingRows = await safeQueryRows(
       `SELECT ligandName as ligand, targetProtein as target, pdbId, bindingAffinity as affinity, poseCount, engineStatus
        FROM docking_runs
        WHERE projectId = ?
-       ORDER BY bindingAffinity ASC, id DESC`,
+       ORDER BY CAST(bindingAffinity AS DECIMAL(10,3)) ASC, id DESC`,
       [projectId]
     );
 
     // Fetch Stage 4 formulation & extraction data
-    const [formulationRows]: any = await pool.query(
-      `SELECT rf.formulationName as extractName, rf.formulationType as plantMaterial,
-              rpd.extractionSolvent as solvent, rpd.extractionMethod
+    const formulationRows = await safeQueryRows(
+      `SELECT rf.formulationName as extractName,
+              COALESCE(rf.dosageFormType, rf.formulationType) as plantMaterial,
+              rpd.extractionSolvent as solvent,
+              rpd.extractionMethod as extractionMethod
        FROM research_formulations rf
        LEFT JOIN research_plant_data rpd ON rf.projectId = rpd.projectId
        WHERE rf.projectId = ?
@@ -460,30 +504,41 @@ export async function retrieveProjectForReviewer(
       [projectId]
     );
 
+    const formComponents = await safeQueryRows(
+      `SELECT componentName, concentration FROM formulation_components WHERE projectId = ?`,
+      [projectId]
+    );
+
     // Fetch Stage 4 safety
-    const [safetyRows]: any = await pool.query(
-      `SELECT overallRiskClassification as classification, potentialContraindications as contraindications
-       FROM research_safety_assessments
+    const safetyRows = await safeQueryRows(
+      `SELECT contraindications, knownAdverseEffects, drugInteractions
+       FROM safety_assessments
        WHERE projectId = ?
        ORDER BY id DESC LIMIT 1`,
       [projectId]
     );
 
     // Fetch Stage 1 literature
-    const [litRows]: any = await pool.query(
-      `SELECT title, authors, year, journal, pmid, doi
+    const litRows = await safeQueryRows(
+      `SELECT title, authors, year,
+              COALESCE(journalSource, journal) as journal,
+              COALESCE(pubmedId, pmid) as pmid,
+              COALESCE(doiOrUrl, doi) as doi
        FROM literature_references
        WHERE projectId = ?
        ORDER BY year DESC LIMIT 12`,
       [projectId]
     );
 
-    // Fetch Stage 5 completion
-    const [compRows]: any = await pool.query(
-      `SELECT conclusion, limitations, versionTag as version
-       FROM research_completions
-       WHERE projectId = ?
-       ORDER BY id DESC LIMIT 1`,
+    // Fetch Stage 5 dossier/completion summary
+    const compRows = await safeQueryRows(
+      `SELECT COALESCE(rd.executiveSummary, rc.conclusion, rc.scientificInterpretation, rc.abstract) as conclusion,
+              rc.limitations,
+              COALESCE(rd.currentVersionTag, rc.approvedVersionTag, 'v1.0') as version
+       FROM research_dossiers rd
+       LEFT JOIN research_completions rc ON rd.projectId = rc.projectId
+       WHERE rd.projectId = ?
+       ORDER BY rd.id DESC LIMIT 1`,
       [projectId]
     );
 
@@ -499,15 +554,29 @@ export async function retrieveProjectForReviewer(
       plantCategory: p.plantCategory,
       plantPartsUsed: p.plantPartsUsed,
       traditionalUses: p.traditionalUses,
-      compounds: compoundRows || [],
-      dockingRuns: dockingRows || [],
-      formulation: formulationRows[0] || null,
-      safety: safetyRows.length > 0 ? {
-        classification: safetyRows[0].classification,
-        concerns: [],
-        contraindications: safetyRows[0].contraindications ? [safetyRows[0].contraindications] : [],
-      } : null,
-      literature: litRows || [],
+      compounds: compoundRows,
+      dockingRuns: dockingRows,
+      formulation:
+        formulationRows.length > 0
+          ? {
+              extractName: formulationRows[0].extractName,
+              plantMaterial: formulationRows[0].plantMaterial,
+              solvent: formulationRows[0].solvent,
+              extractionMethod: formulationRows[0].extractionMethod,
+              components: formComponents.map(
+                (c: any) => `${c.componentName}${c.concentration ? ` (${c.concentration})` : ""}`
+              ),
+            }
+          : null,
+      safety:
+        safetyRows.length > 0
+          ? {
+              classification: "Documented Safety Assessment",
+              concerns: [safetyRows[0].knownAdverseEffects, safetyRows[0].drugInteractions].filter(Boolean),
+              contraindications: safetyRows[0].contraindications ? [safetyRows[0].contraindications] : [],
+            }
+          : null,
+      literature: litRows,
       dossierSummary: compRows[0] || null,
       reviewStatus: null,
     };

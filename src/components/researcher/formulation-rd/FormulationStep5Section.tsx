@@ -730,40 +730,41 @@ export default function FormulationStep5Section({
         const existingIdx = findExistingComponentIndex(ing, currentList);
 
         if (existingIdx >= 0) {
-          // Update existing component metadata while preserving researcher-entered values
+          // Update existing component metadata & recommended range while preserving researcher edits
           const prev = currentList[existingIdx];
           currentList[existingIdx] = {
             ...prev,
             ingredientName: prev.ingredientName || ingName,
             roleOrFunction: ing.functionalRole || prev.roleOrFunction,
+            concentrationUnit: prev.concentrationUnit || ing.concentrationUnit || "% w/w",
+            minConcentration:
+              prev.minConcentration !== undefined && prev.minConcentration !== null
+                ? prev.minConcentration
+                : (ing.minConcentration ?? undefined),
+            maxConcentration:
+              prev.maxConcentration !== undefined && prev.maxConcentration !== null
+                ? prev.maxConcentration
+                : (ing.maxConcentration ?? undefined),
             materialId: liveMatch?.id || prev.materialId,
             inventoryStatus: invStatus || prev.inventoryStatus,
             isVehicle: ing.isVehicle || prev.isVehicle,
             isPhAdjuster: ing.isPhAdjuster || prev.isPhAdjuster,
             notes: prev.notes || ing.scientificRationale || "",
             sourceReference: ing.sourceReference || prev.sourceReference,
+            isConcentrationSupported: ing.isConcentrationSupported ?? prev.isConcentrationSupported,
             isAiSuggested: true,
           };
           updatedCount++;
         } else {
-          // Append new component
-          let initConc = 0;
-          if (ing.isVehicle) {
-            initConc = 0; // will be calculated by rebalanceVehicleInList
-          } else if (ing.isConcentrationSupported && ing.suggestedConcentration !== null) {
-            initConc = ing.suggestedConcentration;
-          } else {
-            initConc = 0.0;
-          }
-
+          // Append new component with AI-recommended concentration RANGE (never a single final exact value)
           const newComp: FormulationComponentItem = {
             id: `build-${Date.now()}-${i}`,
             ingredientName: ingName,
             componentType: ing.componentType,
-            concentrationValue: initConc,
-            concentrationUnit: "% w/w",
-            minConcentration: initConc > 0 ? Number(Math.max(0.1, initConc * 0.5).toFixed(1)) : 0.1,
-            maxConcentration: initConc > 0 ? Number((initConc * 2.0).toFixed(1)) : 5.0,
+            concentrationValue: 0,
+            concentrationUnit: ing.concentrationUnit || (ing.isVehicle || ing.isPhAdjuster ? "q.s." : "% w/w"),
+            minConcentration: ing.minConcentration ?? undefined,
+            maxConcentration: ing.maxConcentration ?? undefined,
             roleOrFunction: ing.functionalRole,
             notes: ing.scientificRationale,
             sourceReference: ing.sourceReference,
@@ -779,9 +780,6 @@ export default function FormulationStep5Section({
         }
       }
 
-      // Auto-balance continuous vehicle (Purified Water)
-      const balancedList = rebalanceVehicleInList(currentList);
-
       setIsDirty(true);
       onChange({
         ...formulation,
@@ -795,30 +793,20 @@ export default function FormulationStep5Section({
         notes: formulation.notes
           ? `${formulation.notes}\n\n[AI Compatibility]: ${aiProposal.compatibilityConsiderations}`
           : aiProposal.compatibilityConsiderations,
-        components: balancedList,
+        components: currentList,
       });
 
       // Highlight imported rows and trigger feedback
       setHighlightedRowNames(touchedNames);
       setTimeout(() => setHighlightedRowNames(new Set()), 4000);
 
-      const unassignedActives = balancedList.filter(
-        (c) =>
-          (c.componentType === "ACTIVE_EXTRACT" || c.componentType === "ACTIVE_BOTANICAL") &&
-          (parseFloat(String(c.concentrationValue)) || 0) <= 0
-      );
-
       let msg = "";
       if (addedCount > 0 && updatedCount > 0) {
-        msg = `${addedCount} ingredient${addedCount > 1 ? "s" : ""} added, ${updatedCount} existing ingredient${updatedCount > 1 ? "s" : ""} updated in the composition matrix.`;
+        msg = `${addedCount} ingredient${addedCount > 1 ? "s" : ""} added and ${updatedCount} updated with recommended concentration ranges.`;
       } else if (addedCount > 0) {
-        msg = `${addedCount} ingredient${addedCount > 1 ? "s" : ""} successfully added to the composition matrix.`;
+        msg = `${addedCount} ingredient${addedCount > 1 ? "s" : ""} added with recommended concentration ranges. Enter exact batch quantities in Step 6 (Batch Analysis).`;
       } else {
-        msg = `All ${updatedCount} selected ingredient${updatedCount > 1 ? "s are" : " is"} already in the composition matrix. Existing concentrations preserved.`;
-      }
-
-      if (unassignedActives.length > 0) {
-        msg += " Complete the required active botanical concentrations.";
+        msg = `All ${updatedCount} selected ingredient${updatedCount > 1 ? "s" : ""} updated with recommended ranges.`;
       }
 
       setBuildFeedback({
@@ -861,19 +849,14 @@ export default function FormulationStep5Section({
         const hasStock = Boolean(liveMatch && liveMatch.quantityAvailable != null && Number(liveMatch.quantityAvailable) > 0);
         const invStatus = hasStock ? "AVAILABLE" : liveMatch ? "PLANNED" : "NOT_IN_INVENTORY";
 
-        let conc = 0;
-        if (!ing.isVehicle && ing.isConcentrationSupported && ing.suggestedConcentration !== null) {
-          conc = ing.suggestedConcentration;
-        }
-
         return {
           id: `build-${Date.now()}-${idx}`,
           ingredientName: ingName,
           componentType: ing.componentType,
-          concentrationValue: conc,
-          concentrationUnit: "% w/w",
-          minConcentration: conc > 0 ? Number(Math.max(0.1, conc * 0.5).toFixed(1)) : 0.1,
-          maxConcentration: conc > 0 ? Number((conc * 2.0).toFixed(1)) : 5.0,
+          concentrationValue: 0,
+          concentrationUnit: ing.concentrationUnit || (ing.isVehicle || ing.isPhAdjuster ? "q.s." : "% w/w"),
+          minConcentration: ing.minConcentration ?? undefined,
+          maxConcentration: ing.maxConcentration ?? undefined,
           roleOrFunction: ing.functionalRole,
           notes: ing.scientificRationale,
           sourceReference: ing.sourceReference,
@@ -1114,12 +1097,17 @@ export default function FormulationStep5Section({
                     <tr>
                       <th className="py-2 px-2 sm:px-3 w-10 text-center">Select</th>
                       <th className="py-2 px-2 sm:px-3">Ingredient Name &amp; Role</th>
-                      <th className="py-2 px-2 sm:px-3 whitespace-nowrap">Provisional Concentration</th>
+                      <th className="py-2 px-2 sm:px-3 whitespace-nowrap">Recommended Concentration Range</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#eef4f0]">
                     {aiProposal.components.map((ing, idx) => {
                       const isSelected = selectedIngredientIds.has(ing.id);
+                      const hasNumericRange =
+                        ing.minConcentration !== null &&
+                        ing.minConcentration !== undefined &&
+                        ing.maxConcentration !== null &&
+                        ing.maxConcentration !== undefined;
 
                       return (
                         <tr
@@ -1140,41 +1128,65 @@ export default function FormulationStep5Section({
                           </td>
 
                           <td className="py-2 px-2 sm:px-3">
-                            <div className="min-w-0 max-w-[16rem] sm:max-w-none">
+                            <div className="min-w-0 max-w-[18rem] sm:max-w-none">
                               <p className="font-semibold text-[#0f2c20] text-xs sm:text-sm leading-snug truncate sm:whitespace-normal">
                                 {ing.ingredientName}
                               </p>
                               <p className="mt-0.5 text-[11px] text-[#6b7f74] leading-snug">
                                 {ing.functionalRole}
                               </p>
+                              {ing.scientificRationale ? (
+                                <p className="mt-1 text-[10px] text-[#52645d] leading-relaxed">
+                                  {ing.scientificRationale}
+                                </p>
+                              ) : null}
+                              {ing.sourceReference ? (
+                                <p className="mt-0.5 text-[10px] font-medium text-emerald-800/80">
+                                  Ref: {ing.sourceReference}
+                                </p>
+                              ) : null}
                             </div>
                           </td>
 
-                          <td className="py-2 px-2 sm:px-3 whitespace-nowrap">
-                            {!ing.isConcentrationSupported ? (
+                          <td className="py-2 px-2 sm:px-3 whitespace-nowrap align-top">
+                            {ing.isVehicle ? (
+                              <div className="space-y-0.5">
+                                <span className="font-mono font-semibold text-[#0f2c20] text-xs">
+                                  q.s. to 100% w/w
+                                </span>
+                                <span className="text-[10px] text-[#6b7f74] block">
+                                  Balances batch in Step 6
+                                </span>
+                              </div>
+                            ) : ing.isPhAdjuster ? (
+                              <div className="space-y-0.5">
+                                <span className="font-mono font-semibold text-[#0f2c20] text-xs">
+                                  {ing.suggestedConcentrationRange || "q.s. to target pH"}
+                                </span>
+                                <span className="text-[10px] text-amber-700 block">
+                                  Bench titration required
+                                </span>
+                              </div>
+                            ) : hasNumericRange ? (
+                              <div className="space-y-0.5">
+                                <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-950">
+                                  {ing.minConcentration}–{ing.maxConcentration} {ing.concentrationUnit || "% w/w"}
+                                </span>
+                                <span className="text-[10px] text-[#6b7f74] block">
+                                  {ing.isConcentrationSupported
+                                    ? "Compendial range · exact value set in Batch Analysis"
+                                    : "Preliminary range · requires validation"}
+                                </span>
+                              </div>
+                            ) : (
                               <div className="space-y-0.5">
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
                                   <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                                  <span>Requires researcher input</span>
+                                  <span>Requires researcher-defined range</span>
                                 </span>
-                                {ing.isPhAdjuster && (
-                                  <span className="text-[10px] text-[#6b7f74] block">q.s. to pH 5.5–6.5</span>
-                                )}
-                              </div>
-                            ) : ing.isVehicle ? (
-                              <span className="font-mono font-semibold text-[#0f2c20] text-xs">
-                                q.s. to 100% w/w
-                              </span>
-                            ) : (
-                              <div className="space-y-0.5">
-                                <span className="font-mono font-semibold text-[#0f2c20] text-xs">
-                                  {ing.suggestedConcentration}% w/w
+                                <span className="text-[10px] text-[#6b7f74] block">
+                                  No validated literature concentration range
                                 </span>
-                                {ing.suggestedConcentrationRange ? (
-                                  <span className="text-[10px] text-[#8aa094] block">
-                                    {ing.suggestedConcentrationRange}
-                                  </span>
-                                ) : null}
                               </div>
                             )}
                           </td>
@@ -1280,10 +1292,10 @@ export default function FormulationStep5Section({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h3 className="text-sm font-bold tracking-tight text-[#0f2c20]">
-              Ingredients &amp; Composition
+              Ingredients &amp; Recommended Concentration Ranges
             </h3>
-            <p className="mt-0.5 text-[11px] text-[#8aa094]">
-              Edit % w/w — batch weight updates from target size
+            <p className="mt-0.5 text-[11px] text-[#6d7f76]">
+              Define acceptable min–max concentration ranges and units here. Exact batch concentrations &amp; quantities are entered in Step 6 (Batch Analysis).
             </p>
           </div>
 
@@ -1331,16 +1343,6 @@ export default function FormulationStep5Section({
 
             {!readOnly && (
               <>
-                <button
-                  type="button"
-                  onClick={handleRequestBalanceTo100}
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#d7e4dc] bg-[#f7faf8] px-2.5 text-[11px] font-semibold text-[#52645d] transition hover:border-emerald-400 hover:bg-emerald-50"
-                  title="Adjust q.s. vehicle to reach 100% (confirmation required)"
-                >
-                  <Calculator className="h-3 w-3 text-emerald-700" />
-                  Balance to 100%
-                </button>
-
                 <div className="min-w-[12rem]">
                   <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
                     Add from My Ingredients
@@ -1399,28 +1401,42 @@ export default function FormulationStep5Section({
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#e8f0eb]">
-            <table className="w-full min-w-[32rem] table-fixed border-collapse text-left">
+            <table className="w-full min-w-[36rem] table-fixed border-collapse text-left">
               <colgroup>
                 <col className="w-auto" />
-                <col className="w-[7.5rem]" />
-                <col className="w-[6.5rem]" />
-                <col className="w-[5rem]" />
+                <col className="w-[12.5rem]" />
+                <col className="w-[6.25rem]" />
+                <col className="w-[4.75rem]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-[#e8f0eb] bg-[#f7faf8] text-[10px] font-bold uppercase tracking-wider text-[#8aa094]">
-                  <th className="px-3 py-2 font-bold">Ingredient</th>
-                  <th className="px-2 py-2 text-right font-bold">Concentration (% w/w)</th>
-                  <th className="px-2 py-2 text-right font-bold">Batch Weight (g)</th>
+                  <th className="px-3 py-2 font-bold">Ingredient &amp; Rationale</th>
+                  <th className="px-2 py-2 text-right font-bold">Recommended Range (Min – Max)</th>
+                  <th className="px-2 py-2 text-left font-bold">Unit</th>
                   <th className="px-2 py-2 text-right font-bold">Actions</th>
                 </tr>
               </thead>
               <tbody>
                   {formulation.components.map((comp, idx) => {
-                    const numericConc = parseFloat(String(comp.concentrationValue));
-                    const safeConc = Number.isFinite(numericConc) ? numericConc : 0;
-                    const calculatedGrams = Number(
-                      ((numericBatchSizeGrams * Math.max(0, safeConc)) / 100).toFixed(2)
+                    const isVehicleRow = Boolean(
+                      comp.isVehicle ||
+                        comp.componentType === "VEHICLE" ||
+                        (comp.roleOrFunction || "").toLowerCase().includes("q.s")
                     );
+                    const minVal =
+                      comp.minConcentration !== undefined &&
+                      comp.minConcentration !== null &&
+                      Number.isFinite(Number(comp.minConcentration))
+                        ? Number(comp.minConcentration)
+                        : null;
+                    const maxVal =
+                      comp.maxConcentration !== undefined &&
+                      comp.maxConcentration !== null &&
+                      Number.isFinite(Number(comp.maxConcentration))
+                        ? Number(comp.maxConcentration)
+                        : null;
+                    const rangeInverted = minVal !== null && maxVal !== null && maxVal < minVal;
+                    const unitValue = comp.concentrationUnit || (isVehicleRow ? "q.s." : "% w/w");
                     const isHighlighted = highlightedRowNames.has(comp.ingredientName || "");
                     const isExpanded = expandedIngredientIdx === idx;
 
@@ -1455,12 +1471,23 @@ export default function FormulationStep5Section({
                               <p className="mt-0.5 truncate text-[11px] text-[#8aa094]">
                                 {simplifyPurpose(comp.roleOrFunction, comp.componentType)}
                               </p>
+                              {comp.sourceReference ? (
+                                <p className="mt-0.5 truncate text-[10px] text-emerald-800/75">
+                                  Ref: {comp.sourceReference}
+                                </p>
+                              ) : null}
                               {isExpanded && (
                                 <div className="mt-2 space-y-1 break-words rounded-lg bg-[#f7faf8] px-2.5 py-2 text-[11px] leading-relaxed text-[#52645d]">
                                   <p className="whitespace-normal">
                                     <span className="font-semibold text-[#8aa094]">Role: </span>
                                     {comp.roleOrFunction || "—"}
                                   </p>
+                                  {comp.sourceReference ? (
+                                    <p className="whitespace-normal">
+                                      <span className="font-semibold text-[#8aa094]">Reference: </span>
+                                      {comp.sourceReference}
+                                    </p>
+                                  ) : null}
                                   {comp.gradeOrPurity ? (
                                     <p className="whitespace-normal">
                                       <span className="font-semibold text-[#8aa094]">Grade: </span>
@@ -1468,7 +1495,10 @@ export default function FormulationStep5Section({
                                     </p>
                                   ) : null}
                                   {comp.notes ? (
-                                    <p className="whitespace-normal">{comp.notes}</p>
+                                    <p className="whitespace-normal">
+                                      <span className="font-semibold text-[#8aa094]">Rationale: </span>
+                                      {comp.notes}
+                                    </p>
                                   ) : null}
                                   {!readOnly && (
                                     <button
@@ -1485,47 +1515,92 @@ export default function FormulationStep5Section({
                           </div>
                         </td>
                         <td className="px-2 py-2 align-middle text-right">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            max="100"
-                            readOnly={readOnly}
-                            value={
-                              comp.concentrationValue !== undefined &&
-                              comp.concentrationValue !== null
-                                ? comp.concentrationValue
-                                : ""
-                            }
-                            onChange={(e) => {
-                              if (readOnly) return;
-                              const raw = e.target.value;
-                              if (raw === "") {
-                                handleUpdateComponent(idx, "concentrationValue", 0);
-                                return;
-                              }
-                              const val = parseFloat(raw);
-                              if (!Number.isFinite(val)) return;
-                              handleUpdateComponent(
-                                idx,
-                                "concentrationValue",
-                                Math.max(0, val)
-                              );
-                            }}
-                            className={`ml-auto w-[4.75rem] rounded-md border px-2 py-1.5 text-right font-mono text-[12px] font-bold outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 ${
-                              readOnly
-                                ? "cursor-default border-[#e8f0eb] bg-[#f8fbf9]"
-                                : "border-[#d5e3da] bg-[#fbfdfb] text-[#0f2c20]"
-                            }`}
-                          />
+                          {isVehicleRow ? (
+                            <span className="inline-flex items-center rounded-md border border-[#d7e4dc] bg-[#f7faf8] px-2 py-1 font-mono text-[11px] font-semibold text-[#0f2c20]">
+                              q.s. to 100%
+                            </span>
+                          ) : (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  readOnly={readOnly}
+                                  placeholder="Min"
+                                  aria-label={`${comp.ingredientName} minimum recommended concentration`}
+                                  value={minVal !== null ? minVal : ""}
+                                  onChange={(e) => {
+                                    if (readOnly) return;
+                                    const raw = e.target.value;
+                                    if (raw === "") {
+                                      handleUpdateComponent(idx, "minConcentration", undefined);
+                                      return;
+                                    }
+                                    const val = parseFloat(raw);
+                                    if (!Number.isFinite(val)) return;
+                                    handleUpdateComponent(idx, "minConcentration", Math.max(0, val));
+                                  }}
+                                  className={`w-[4.75rem] rounded-md border px-2 py-1.5 text-right font-mono text-[12px] font-semibold outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 ${
+                                    rangeInverted
+                                      ? "border-amber-400 bg-amber-50 text-amber-950"
+                                      : readOnly
+                                        ? "cursor-default border-[#e8f0eb] bg-[#f8fbf9]"
+                                        : "border-[#d5e3da] bg-[#fbfdfb] text-[#0f2c20]"
+                                  }`}
+                                />
+                                <span className="text-xs font-semibold text-[#8aa094]">–</span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  readOnly={readOnly}
+                                  placeholder="Max"
+                                  aria-label={`${comp.ingredientName} maximum recommended concentration`}
+                                  value={maxVal !== null ? maxVal : ""}
+                                  onChange={(e) => {
+                                    if (readOnly) return;
+                                    const raw = e.target.value;
+                                    if (raw === "") {
+                                      handleUpdateComponent(idx, "maxConcentration", undefined);
+                                      return;
+                                    }
+                                    const val = parseFloat(raw);
+                                    if (!Number.isFinite(val)) return;
+                                    handleUpdateComponent(idx, "maxConcentration", Math.max(0, val));
+                                  }}
+                                  className={`w-[4.75rem] rounded-md border px-2 py-1.5 text-right font-mono text-[12px] font-semibold outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 ${
+                                    rangeInverted
+                                      ? "border-amber-400 bg-amber-50 text-amber-950"
+                                      : readOnly
+                                        ? "cursor-default border-[#e8f0eb] bg-[#f8fbf9]"
+                                        : "border-[#d5e3da] bg-[#fbfdfb] text-[#0f2c20]"
+                                  }`}
+                                />
+                              </div>
+                              {rangeInverted ? (
+                                <p className="text-[10px] font-medium text-amber-800">
+                                  Max must be ≥ Min
+                                </p>
+                              ) : null}
+                            </div>
+                          )}
                         </td>
-                        <td className="px-2 py-2 align-middle text-right font-mono text-[12px] font-semibold tabular-nums text-[#0f2c20]">
-                          {safeConc > 0
-                            ? calculatedGrams.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })
-                            : "0.00"}
+                        <td className="px-2 py-2 align-middle">
+                          <select
+                            disabled={readOnly}
+                            value={unitValue}
+                            onChange={(e) => handleUpdateComponent(idx, "concentrationUnit", e.target.value)}
+                            aria-label={`${comp.ingredientName} unit`}
+                            className="h-8 w-full rounded-md border border-[#d5e3da] bg-[#fbfdfb] px-1.5 font-mono text-[11px] font-semibold text-[#0f2c20] outline-none focus:border-emerald-600 disabled:bg-[#f8fbf9]"
+                          >
+                            <option value="% w/w">% w/w</option>
+                            <option value="% v/v">% v/v</option>
+                            <option value="g">g</option>
+                            <option value="mL">mL</option>
+                            <option value="mg">mg</option>
+                            <option value="q.s.">q.s.</option>
+                          </select>
                         </td>
                         <td className="px-2 py-2 align-middle text-right">
                           {!readOnly && (
@@ -1556,34 +1631,15 @@ export default function FormulationStep5Section({
               <tfoot>
                 <tr className="border-t border-[#d7e4dc] bg-[#f7faf8]">
                   <td colSpan={4} className="px-3 py-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                      <p
-                        className={`font-mono font-bold tabular-nums ${
-                          hasInvalidConcentrations
-                            ? "text-rose-800"
-                            : isBalanced
-                              ? "text-emerald-900"
-                              : isOver100
-                                ? "text-rose-800"
-                                : "text-amber-900"
-                        }`}
-                      >
-                        {totalConcentrationSum.toFixed(2)}%
-                        <span className="mx-1.5 font-sans font-normal text-[#c5d4cb]">·</span>
-                        {totalCalculatedWeightGrams.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}{" "}
-                        g
-                        <span className="mx-1.5 font-sans font-normal text-[#c5d4cb]">·</span>
-                        <span className="font-sans font-semibold">{compositionStatusLabel}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52645d]">
+                      <p className="font-medium">
+                        {formulation.components.length} ingredient{formulation.components.length === 1 ? "" : "s"} configured · Target batch size:{" "}
+                        <span className="font-mono font-bold text-[#0f2c20]">{formulation.targetBatchSize || "500 g"}</span>
                       </p>
-                      {isBalanced && !hasInvalidConcentrations && !unassignedBotanicalWarning && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Ready for batch analysis
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Exact batch quantities are entered &amp; validated in Step 6 (Batch Analysis)
+                      </span>
                     </div>
                   </td>
                 </tr>

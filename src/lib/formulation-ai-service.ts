@@ -7,9 +7,12 @@ export interface FormulationRecommendedIngredient {
   componentType: "ACTIVE_EXTRACT" | "EXCIPIENT" | "VEHICLE" | "PRESERVATIVE" | string;
   functionalRole: string;
   roleInFormulation: string; // compatibility alias
+  /** Always null in range-first workflow; exact batch concentration is chosen by the researcher in Batch Analysis. */
   suggestedConcentration: number | null;
   proposedConcentration: string; // compatibility alias
   suggestedConcentrationRange: string;
+  minConcentration: number | null;
+  maxConcentration: number | null;
   concentrationUnit: string;
   isConcentrationSupported: boolean;
   evidenceStatus: "SUPPORTED" | "REQUIRES_EXPERIMENTAL_VALIDATION";
@@ -609,6 +612,26 @@ export function buildDeterministicProposal(context: FormulationAiContext): Formu
   }
 
   // Map ingredients to inventory
+  const parseRangeBounds = (
+    rangeText: string,
+    isVehicle: boolean,
+    isPhAdjuster: boolean
+  ): { min: number | null; max: number | null } => {
+    if (isVehicle || isPhAdjuster) return { min: null, max: null };
+    const clean = (rangeText || "").trim();
+    if (!clean || /q\.s\.|requires\s+researcher|titrate/i.test(clean)) {
+      return { min: null, max: null };
+    }
+    const match = clean.match(/(\d+(?:\.\d+)?)\s*%?\s*[–\-—to]+\s*(\d+(?:\.\d+)?)/i);
+    if (!match) return { min: null, max: null };
+    const minVal = Number.parseFloat(match[1]);
+    const maxVal = Number.parseFloat(match[2]);
+    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || maxVal < minVal) {
+      return { min: null, max: null };
+    }
+    return { min: minVal, max: maxVal };
+  };
+
   const components: FormulationRecommendedIngredient[] = rawIngredients.map((raw, idx) => {
     const invMatch = findInventoryMatch(raw.name, raw.type, materials, plant);
     const isAvail = Boolean(invMatch && invMatch.quantityAvailable != null && Number(invMatch.quantityAvailable) > 0);
@@ -617,6 +640,7 @@ export function buildDeterministicProposal(context: FormulationAiContext): Formu
         ? "AVAILABLE"
         : "PLANNED"
       : "NOT_IN_INVENTORY";
+    const bounds = parseRangeBounds(raw.range, raw.isVehicle, raw.isPhAdjuster);
 
     return {
       id: `ai-comp-${Date.now()}-${idx}`,
@@ -625,10 +649,13 @@ export function buildDeterministicProposal(context: FormulationAiContext): Formu
       componentType: raw.type,
       functionalRole: raw.role,
       roleInFormulation: raw.role,
-      suggestedConcentration: raw.conc,
+      // Never prescribe a single exact concentration as the final formulation value
+      suggestedConcentration: null,
       proposedConcentration: raw.range,
       suggestedConcentrationRange: raw.range,
-      concentrationUnit: "% w/w",
+      minConcentration: bounds.min,
+      maxConcentration: bounds.max,
+      concentrationUnit: raw.isVehicle || raw.isPhAdjuster ? "q.s." : "% w/w",
       isConcentrationSupported: raw.isSupported,
       evidenceStatus: raw.isSupported ? ("SUPPORTED" as const) : ("REQUIRES_EXPERIMENTAL_VALIDATION" as const),
       isVehicle: raw.isVehicle,
@@ -706,11 +733,12 @@ export async function generateFormulationProposal(
 Your task is to refine a preliminary, evidence-grounded formulation proposal for ${plant} (${scientific}) in a ${dosageForm} format.
 
 CRITICAL SCIENTIFIC INTEGRITY RULES:
-1. NEVER invent, fabricate, or hallucinate numerical extract concentrations for botanical actives. If unsupported by documented literature, you MUST set proposedConcentration to null and isConcentrationSupported to false ("Concentration: Requires Researcher Input").
-2. Excipients must be compendial standard ingredients appropriate for the requested dosage form.
-3. pH adjusters (TEA, citric acid) added q.s. must not have an arbitrary fixed percentage.
-4. Continuous vehicle (Purified Water) must be designated as q.s. to 100%.
-5. Never make absolute medical efficacy claims (e.g. "proven anti-inflammatory", "cures fungal infection").
+1. NEVER invent, fabricate, or hallucinate numerical extract concentrations for botanical actives. If unsupported by documented literature, you MUST leave botanical active concentration ranges as requiring researcher-defined experimental validation ("Concentration: Requires Researcher Input").
+2. ALWAYS recommend acceptable minimum-to-maximum concentration RANGES with units for excipients rather than single final exact values. Exact batch quantities are chosen by the researcher in Batch Analysis.
+3. Excipients must be compendial standard ingredients appropriate for the requested dosage form.
+4. pH adjusters (TEA, citric acid) added q.s. must not have an arbitrary fixed percentage.
+5. Continuous vehicle (Purified Water) must be designated as q.s. to 100%.
+6. Never make absolute medical efficacy claims (e.g. "proven anti-inflammatory", "cures fungal infection").
 
 Respond ONLY with valid JSON:
 {

@@ -56,6 +56,7 @@ export async function POST(
       isPrepared = false,
       manufacturingDate = null,
       ingredients = [],
+      batchComposition = null,
       qcMeasurements = [],
       isSimulated = false,
     } = body;
@@ -144,15 +145,58 @@ export async function POST(
       overallStatus = "Reviewed";
     }
 
-    // Active ingredient mass & excipient sums
+    // Active ingredient mass, excipient sums, and mass balance derived strictly from researcher-entered values
     const activeIng = ingredients.find(
-      (i: any) => i.role?.toLowerCase().includes("active") || i.name?.toLowerCase().includes("extract")
+      (i: any) =>
+        i.type === "ACTIVE" ||
+        i.type === "ACTIVE_EXTRACT" ||
+        i.type === "ACTIVE_BOTANICAL" ||
+        i.role?.toLowerCase().includes("active") ||
+        i.name?.toLowerCase().includes("extract")
     );
-    const activePct = activeIng ? Number(activeIng.targetPercentage || 0) : 5.0;
-    const activeMass = activeIng ? Number(activeIng.targetMassGrams || (evalContext.batchSizeGrams * activePct) / 100) : (evalContext.batchSizeGrams * activePct) / 100;
-    const excipientMass = Math.max(0, evalContext.batchSizeGrams - activeMass);
+    const activePct =
+      batchComposition?.activePercentage != null
+        ? Number(batchComposition.activePercentage)
+        : activeIng
+          ? Number(activeIng.actualPercentage ?? activeIng.targetPercentage ?? 0)
+          : 0;
+    const activeMass =
+      batchComposition?.activeMassGrams != null
+        ? Number(batchComposition.activeMassGrams)
+        : activeIng
+          ? Number(activeIng.actualMassGrams ?? activeIng.targetMassGrams ?? (evalContext.batchSizeGrams * activePct) / 100)
+          : (evalContext.batchSizeGrams * activePct) / 100;
+    const totalPct =
+      batchComposition?.totalPercentage != null
+        ? Number(batchComposition.totalPercentage)
+        : ingredients.reduce(
+            (sum: number, ing: any) => sum + Number(ing.actualPercentage ?? ing.targetPercentage ?? 0),
+            0
+          );
+    const totalMass =
+      batchComposition?.totalMassGrams != null
+        ? Number(batchComposition.totalMassGrams)
+        : ingredients.reduce(
+            (sum: number, ing: any) => sum + Number(ing.actualMassGrams ?? ing.targetMassGrams ?? 0),
+            0
+          );
+    const excipientMass = Math.max(0, totalMass - activeMass);
+    const massBalanceStatus =
+      totalPct > 0 && Math.abs(totalPct - 100) < 0.05
+        ? "Balanced (100.0%)"
+        : `Custom (${totalPct.toFixed(1)}%)`;
 
-    // Persist full structured payload inside notes
+    const normalizedCompositionSnapshot = batchComposition || {
+      batchSizeGrams: evalContext.batchSizeGrams,
+      totalPercentage: Number(totalPct.toFixed(2)),
+      totalMassGrams: Number(totalMass.toFixed(2)),
+      activePercentage: Number(activePct.toFixed(2)),
+      activeMassGrams: Number(activeMass.toFixed(2)),
+      ingredients,
+    };
+    const batchCompositionJson = JSON.stringify(normalizedCompositionSnapshot);
+
+    // Persist full structured payload inside notes (and dedicated batchCompositionJson column)
     const notesPayload = JSON.stringify({
       batchInfo: {
         batchNumber: evalContext.batchNumber,
@@ -162,6 +206,7 @@ export async function POST(
         isPrepared: evalContext.isPrepared,
         manufacturingDate: evalContext.manufacturingDate,
       },
+      batchComposition: normalizedCompositionSnapshot,
       ingredients,
       qcMeasurements,
       report,
@@ -182,18 +227,20 @@ export async function POST(
         await pool.query(
           `
           UPDATE research_batch_analyses
-          SET status = 'Simulated', notes = ?, activeConcentrationPercent = ?,
+          SET status = 'Simulated', notes = ?, batchCompositionJson = ?, activeConcentrationPercent = ?,
               batchSizeGrams = ?, activeIngredientMass = ?, excipientMassSum = ?,
-              massBalanceStatus = 'Balanced (100.0%)', stabilityObservations = ?,
+              massBalanceStatus = ?, stabilityObservations = ?,
               updatedAt = CURRENT_TIMESTAMP(3)
           WHERE id = ? AND projectId = ?
           `,
           [
             notesPayload,
+            batchCompositionJson,
             activePct,
             evalContext.batchSizeGrams,
             activeMass,
             excipientMass,
+            massBalanceStatus,
             report.aiInterpretation.slice(0, 500),
             batchRecordId,
             projectId,
@@ -205,9 +252,9 @@ export async function POST(
           UPDATE research_batch_analyses
           SET testDate = ?, appearance = ?, pH = ?, viscosity = ?, density = ?,
               stabilityCentrifuge = ?, microbialLimitStatus = ?, assayMethod = ?,
-              assayResults = ?, status = ?, notes = ?, activeConcentrationPercent = ?,
+              assayResults = ?, status = ?, notes = ?, batchCompositionJson = ?, activeConcentrationPercent = ?,
               batchSizeGrams = ?, activeIngredientMass = ?, excipientMassSum = ?,
-              massBalanceStatus = 'Balanced (100.0%)', stabilityObservations = ?,
+              massBalanceStatus = ?, stabilityObservations = ?,
               updatedAt = CURRENT_TIMESTAMP(3)
           WHERE id = ? AND projectId = ?
           `,
@@ -223,10 +270,12 @@ export async function POST(
             cleanAssay,
             overallStatus,
             notesPayload,
+            batchCompositionJson,
             activePct,
             evalContext.batchSizeGrams,
             activeMass,
             excipientMass,
+            massBalanceStatus,
             report.aiInterpretation.slice(0, 500),
             batchRecordId,
             projectId,
@@ -239,10 +288,10 @@ export async function POST(
         INSERT INTO research_batch_analyses (
           projectId, formulationId, batchNumber, testDate, appearance, colorAppearance,
           pH, viscosity, density, stabilityCentrifuge, microbialLimitStatus,
-          assayMethod, assayResults, status, notes, activeConcentrationPercent,
+          assayMethod, assayResults, status, notes, batchCompositionJson, activeConcentrationPercent,
           batchSizeGrams, activeIngredientMass, excipientMassSum, massBalanceStatus,
           stabilityObservations
-        ) VALUES (?, NULL, ?, ?, ?, 'Pending Observation', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Balanced (100.0%)', ?)
+        ) VALUES (?, NULL, ?, ?, ?, 'Pending Observation', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
           projectId,
@@ -257,10 +306,12 @@ export async function POST(
           cleanAssay,
           overallStatus,
           notesPayload,
+          batchCompositionJson,
           activePct,
           evalContext.batchSizeGrams,
           activeMass,
           excipientMass,
+          massBalanceStatus,
           report.aiInterpretation.slice(0, 500),
         ]
       );
