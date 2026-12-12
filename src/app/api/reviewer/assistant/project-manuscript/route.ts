@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { extractManuscriptTextForProject } from "@/lib/manuscript-text-extractor";
 import { getManuscriptRecord } from "@/lib/manuscript-upload-service";
@@ -20,6 +21,31 @@ export async function GET(request: NextRequest) {
     const projectId = parseInt(projectIdRaw, 10);
     if (isNaN(projectId)) {
       return NextResponse.json({ error: "Invalid projectId" }, { status: 400 });
+    }
+
+    // Enforce strict access control: reviewers must be assigned; researchers must own the project
+    if (session.role === "REVIEWER") {
+      const [assignRows]: any = await pool.query(
+        "SELECT id FROM review_assignments WHERE projectId = ? AND reviewerId = ? LIMIT 1",
+        [projectId, session.id]
+      );
+      if (!assignRows || assignRows.length === 0) {
+        return NextResponse.json(
+          { error: "Access denied. You are not assigned to review this research project." },
+          { status: 403 }
+        );
+      }
+    } else if (session.role === "RESEARCHER") {
+      const [ownerRows]: any = await pool.query(
+        "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+        [projectId, session.id]
+      );
+      if (!ownerRows || ownerRows.length === 0) {
+        return NextResponse.json(
+          { error: "Access denied. You do not own this research project." },
+          { status: 403 }
+        );
+      }
     }
 
     // Check if manuscript record exists

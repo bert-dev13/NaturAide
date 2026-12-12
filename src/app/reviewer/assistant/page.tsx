@@ -20,7 +20,9 @@ import {
   FileCheck2,
   RefreshCw,
   BookOpen,
+  RotateCcw,
 } from "lucide-react";
+import ScientificMarkdown from "@/components/shared/ScientificMarkdown";
 
 interface ProjectOption {
   id: number;
@@ -47,6 +49,9 @@ interface ChatMessage {
   sender: "USER" | "ASSISTANT";
   content: string;
   createdAt: string;
+  truncated?: boolean;
+  interrupted?: boolean;
+  retryPrompt?: string;
   attachedPaper?: {
     fileName: string;
     pageCount?: number;
@@ -110,6 +115,28 @@ export default function ReviewerAssistantPage() {
       }
     }
     loadProjects();
+  }, [selectedProjectId]);
+
+  // Restore persisted conversation history scoped strictly to the selected project
+  useEffect(() => {
+    let cancelled = false;
+    async function loadHistory() {
+      try {
+        const qs = selectedProjectId ? `?projectId=${selectedProjectId}` : "";
+        const res = await fetch(`/api/reviewer/assistant/chat${qs}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        setConversationId(data.conversationId || null);
+        setMessages(Array.isArray(data.messages) ? data.messages : []);
+      } catch (err) {
+        console.error("Failed to load reviewer conversation history:", err);
+      }
+    }
+    loadHistory();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedProjectId]);
 
   useEffect(() => {
@@ -199,7 +226,76 @@ export default function ReviewerAssistantPage() {
     }
   };
 
-  // Send message
+  // Send message (or retry an interrupted/truncated response without duplicating the user message)
+  const requestAssistantReply = async (
+    text: string,
+    isRetry: boolean,
+    replaceMessageId?: number
+  ) => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/reviewer/assistant/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          projectId: selectedProjectId,
+          message: text,
+          isRetry,
+          attachedPaper: attachedPaper
+            ? {
+                fileName: attachedPaper.fileName,
+                fileType: attachedPaper.fileType,
+                text: attachedPaper.fullText,
+                pageCount: attachedPaper.pageCount,
+              }
+            : undefined,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate AI response.");
+      }
+
+      if (data.conversationId) setConversationId(data.conversationId);
+      const isTruncated = Boolean(data.truncated || data.message?.truncated);
+      const assistantMsg: ChatMessage = {
+        id: data.message?.id || Date.now() + 1,
+        sender: "ASSISTANT",
+        content: data.message?.content || "No response received.",
+        createdAt: data.message?.createdAt || new Date().toISOString(),
+        truncated: isTruncated,
+        interrupted: false,
+        retryPrompt: isTruncated ? text : undefined,
+      };
+      setMessages((prev) => {
+        const filtered =
+          replaceMessageId !== undefined ? prev.filter((m) => m.id !== replaceMessageId) : prev;
+        return [...filtered, assistantMsg];
+      });
+    } catch (err: any) {
+      console.error("Reviewer chat error:", err);
+      const errMsg: ChatMessage = {
+        id: Date.now() + 2,
+        sender: "ASSISTANT",
+        content: `Unable to complete generation: ${
+          err?.message || "The request was interrupted before finishing."
+        }`,
+        createdAt: new Date().toISOString(),
+        interrupted: true,
+        retryPrompt: text,
+      };
+      setMessages((prev) => {
+        const filtered =
+          replaceMessageId !== undefined ? prev.filter((m) => m.id !== replaceMessageId) : prev;
+        return [...filtered, errMsg];
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim();
     if (!text || loading || uploadingFile) return;
@@ -219,58 +315,12 @@ export default function ReviewerAssistantPage() {
 
     setMessages((prev) => [...prev, tempUserMsg]);
     setInputMessage("");
-    setLoading(true);
+    await requestAssistantReply(text, false);
+  };
 
-    try {
-      const res = await fetch("/api/reviewer/assistant/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          conversationId,
-          projectId: selectedProjectId,
-          message: text,
-          attachedPaper: attachedPaper
-            ? {
-                fileName: attachedPaper.fileName,
-                fileType: attachedPaper.fileType,
-                text: attachedPaper.fullText,
-                pageCount: attachedPaper.pageCount,
-              }
-            : undefined,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data.conversationId) setConversationId(data.conversationId);
-        if (data.message) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: data.message.id || Date.now() + 1,
-              sender: "ASSISTANT",
-              content: data.message.content,
-              createdAt: data.message.createdAt || new Date().toISOString(),
-            },
-          ]);
-        }
-      } else {
-        const err = await res.json().catch(() => ({}));
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: Date.now() + 1,
-            sender: "ASSISTANT",
-            content: `Error: ${err.error || "Failed to generate AI response. Please retry."}`,
-            createdAt: new Date().toISOString(),
-          },
-        ]);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const handleRetryMessage = async (failedMessageId: number, promptText: string) => {
+    if (!promptText || loading) return;
+    await requestAssistantReply(promptText, true, failedMessageId);
   };
 
   const handleCopyMessage = (id: number, text: string) => {
@@ -299,118 +349,6 @@ export default function ReviewerAssistantPage() {
       setUploadError(null);
       setClearingChat(false);
     }
-  };
-
-  // Helper to format inline markdown tokens
-  const renderInlineFormatted = (text: string) => {
-    const tokens = text.split(
-      /(\*\*.*?\*\*|`.*?`|\[LITERATURE\]|\[PREDICTED\]|\[FORMULATION\]|\[INTERPRETATION\]|\[EXPERIMENTAL\])/g
-    );
-
-    return tokens.map((token, i) => {
-      if (token.startsWith("**") && token.endsWith("**")) {
-        return (
-          <strong key={i} className="font-extrabold text-slate-900">
-            {token.slice(2, -2)}
-          </strong>
-        );
-      }
-      if (token.startsWith("`") && token.endsWith("`")) {
-        return (
-          <code
-            key={i}
-            className="px-1.5 py-0.5 rounded-md bg-slate-200/80 text-blue-900 font-mono text-[11px] font-bold"
-          >
-            {token.slice(1, -1)}
-          </code>
-        );
-      }
-      if (token === "[LITERATURE]") {
-        return (
-          <span
-            key={i}
-            className="inline-flex items-center gap-1 mx-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-blue-100 text-blue-800"
-          >
-            [LIT]
-          </span>
-        );
-      }
-      if (token === "[PREDICTED]") {
-        return (
-          <span
-            key={i}
-            className="inline-flex items-center gap-1 mx-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-teal-100 text-teal-800"
-          >
-            [IN-SILICO]
-          </span>
-        );
-      }
-      return token;
-    });
-  };
-
-  // Helper to format assistant markdown response
-  const renderMessageContent = (content: string) => {
-    const paragraphs = content.split(/\n\s*\n/);
-
-    return (
-      <div className="space-y-3 text-xs leading-relaxed text-slate-800">
-        {paragraphs.map((para, pIdx) => {
-          const trimmed = para.trim();
-
-          // Heading 4
-          if (trimmed.startsWith("#### ")) {
-            return (
-              <h5 key={pIdx} className="font-bold text-xs uppercase tracking-wider text-blue-950 pt-1">
-                {trimmed.replace(/^####\s+/, "")}
-              </h5>
-            );
-          }
-
-          // Heading 3
-          if (trimmed.startsWith("### ")) {
-            return (
-              <h4 key={pIdx} className="font-bold text-sm text-blue-950 pt-1 border-b border-slate-200/60 pb-1">
-                {trimmed.replace(/^###\s+/, "")}
-              </h4>
-            );
-          }
-
-          // Blockquote
-          if (trimmed.startsWith("> ")) {
-            return (
-              <blockquote
-                key={pIdx}
-                className="pl-3 border-l-2 border-blue-400 bg-blue-50/50 p-2 rounded-r-lg text-slate-700 italic text-[11.5px]"
-              >
-                {renderInlineFormatted(trimmed.replace(/^>\s+/, ""))}
-              </blockquote>
-            );
-          }
-
-          // Horizontal rule
-          if (trimmed === "---") {
-            return <hr key={pIdx} className="border-slate-200 my-2" />;
-          }
-
-          // Bullet or numbered lists
-          if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || /^\d+\.\s/.test(trimmed)) {
-            const items = trimmed.split("\n").filter((l) => l.trim().length > 0);
-            return (
-              <ul key={pIdx} className="space-y-1 pl-4 list-disc text-slate-700">
-                {items.map((item, iIdx) => {
-                  const cleaned = item.replace(/^[-*]\s+|\d+\.\s+/, "");
-                  return <li key={iIdx}>{renderInlineFormatted(cleaned)}</li>;
-                })}
-              </ul>
-            );
-          }
-
-          // Regular paragraph
-          return <p key={pIdx}>{renderInlineFormatted(trimmed)}</p>;
-        })}
-      </div>
-    );
   };
 
   return (
@@ -679,13 +617,36 @@ export default function ReviewerAssistantPage() {
                 {isUser ? (
                   <p className="whitespace-pre-wrap">{m.content}</p>
                 ) : (
-                  renderMessageContent(m.content)
+                  <ScientificMarkdown content={m.content} />
                 )}
 
-                {/* Footer with timestamp and copy button */}
+                {!isUser && (m.truncated || m.interrupted) && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-2 text-[11px] text-amber-950">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      {m.interrupted
+                        ? "Generation was interrupted before completion."
+                        : "Response reached the output length limit and may be incomplete."}
+                    </span>
+                    {m.retryPrompt && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleRetryMessage(m.id, m.retryPrompt!)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10.5px] font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Footer with timestamp, editable suggestion notice, and copy button */}
                 <div className="flex items-center justify-between pt-1 gap-2 border-t border-slate-200/40 text-[10px]">
                   <span className={isUser ? "text-blue-200" : "text-slate-400 font-mono"}>
                     {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {!isUser ? " · Editable review suggestion" : ""}
                   </span>
 
                   {!isUser && (
