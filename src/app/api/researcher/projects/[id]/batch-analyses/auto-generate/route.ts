@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import pool from "@/lib/db";
+import { ensureV2ResearchSchema } from "@/lib/v2-research-schema";
 import {
   calculateBatchComposition,
   generateBatchIdentifier,
@@ -12,6 +13,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    await ensureV2ResearchSchema();
     const session = await getSession();
     if (!session || session.role !== "RESEARCHER") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -85,11 +85,39 @@ export async function ensureV2ResearchSchema() {
         assayResults TEXT,
         status VARCHAR(50) DEFAULT 'Passed',
         notes TEXT,
+        colorAppearance VARCHAR(255) NULL,
+        activeConcentrationPercent DECIMAL(8, 2) NULL,
+        batchSizeGrams DECIMAL(12, 2) NULL,
+        activeIngredientMass DECIMAL(12, 4) NULL,
+        excipientMassSum DECIMAL(12, 4) NULL,
+        massBalanceStatus VARCHAR(100) NULL,
+        stabilityObservations TEXT NULL,
         createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         updatedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         INDEX idx_rba_project (projectId)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    const batchAnalysisCols = [
+      { name: "colorAppearance", type: "VARCHAR(255) NULL" },
+      { name: "activeConcentrationPercent", type: "DECIMAL(8, 2) NULL" },
+      { name: "batchSizeGrams", type: "DECIMAL(12, 2) NULL" },
+      { name: "activeIngredientMass", type: "DECIMAL(12, 4) NULL" },
+      { name: "excipientMassSum", type: "DECIMAL(12, 4) NULL" },
+      { name: "massBalanceStatus", type: "VARCHAR(100) NULL" },
+      { name: "stabilityObservations", type: "TEXT NULL" },
+    ];
+    for (const col of batchAnalysisCols) {
+      try {
+        await connection.query(
+          `ALTER TABLE research_batch_analyses ADD COLUMN \`${col.name}\` ${col.type}`
+        );
+      } catch (err: any) {
+        if (err.code !== "ER_DUP_FIELDNAME" && !String(err.message).includes("Duplicate column")) {
+          console.warn(`Note on research_batch_analyses ${col.name}:`, err.message);
+        }
+      }
+    }
 
     // 4. research_laboratory_results (inside Paper Submission – empirical lab findings)
     await connection.query(`
