@@ -1,4 +1,5 @@
 import pool from "@/lib/db";
+import type { DbExecutor } from "@/lib/migration-helpers";
 import {
   EXPANDED_PLANT_PHYTOCHEMICALS,
   PHYTOCHEMICAL_LIBRARY_PAGE_SIZE,
@@ -1213,7 +1214,9 @@ export function getCuratedCompoundsForPlant(plantId: string): CuratedPhytochemic
  * Performs idempotent upsert matching on (plantId, compoundName) or (plantId, pubchemId).
  * Preserves researcher-entered custom records.
  */
-export async function syncPhytochemicalCatalog(): Promise<{
+export async function syncPhytochemicalCatalog(
+  executor: DbExecutor = pool
+): Promise<{
   totalSynced: number;
   totalCatalogSize: number;
 }> {
@@ -1223,7 +1226,7 @@ export async function syncPhytochemicalCatalog(): Promise<{
     const referencesJson = JSON.stringify(c.references);
 
     // Check if record exists
-    const [existing]: any = await pool.query(
+    const [existing]: any = await executor.query(
       `
       SELECT id FROM plant_compounds 
       WHERE plantId = ? AND (LOWER(TRIM(compoundName)) = LOWER(?) OR (pubchemId IS NOT NULL AND pubchemId = ?))
@@ -1240,7 +1243,7 @@ export async function syncPhytochemicalCatalog(): Promise<{
 
     if (existing.length > 0) {
       // Update with enriched molecular and evidence data (preserving existing ID)
-      await pool.query(
+      await executor.query(
         `
         UPDATE plant_compounds
         SET compoundName = ?,
@@ -1277,7 +1280,7 @@ export async function syncPhytochemicalCatalog(): Promise<{
       );
     } else {
       // Insert new verified record
-      await pool.query(
+      await executor.query(
         `
         INSERT INTO plant_compounds (
           plantId, plantScientificName, plantCommonName, compoundName,
@@ -1309,7 +1312,7 @@ export async function syncPhytochemicalCatalog(): Promise<{
     }
   }
 
-  const [countRes]: any = await pool.query(`SELECT COUNT(*) as total FROM plant_compounds`);
+  const [countRes]: any = await executor.query(`SELECT COUNT(*) as total FROM plant_compounds`);
   const totalCatalogSize = countRes[0]?.total || 0;
 
   return { totalSynced: synced, totalCatalogSize };
@@ -1319,8 +1322,10 @@ export async function syncPhytochemicalCatalog(): Promise<{
  * Create plant_compounds if a fresh laptop only ran schema migrations.
  * The table is not present in older dumps / migrate-only setups.
  */
-export async function ensurePlantCompoundsTable(): Promise<void> {
-  await pool.query(`
+export async function ensurePlantCompoundsTable(
+  executor: DbExecutor = pool
+): Promise<void> {
+  await executor.query(`
     CREATE TABLE IF NOT EXISTS plant_compounds (
       id INT AUTO_INCREMENT PRIMARY KEY,
       plantId VARCHAR(191) NULL,

@@ -109,7 +109,12 @@ function assertSafeDatabaseName(dbName: string): string {
   return dbName;
 }
 
-function safeErrorMeta(err: unknown): { code?: string; errno?: number; message: string } {
+function safeErrorMeta(err: unknown): {
+  code?: string;
+  errno?: number;
+  sqlState?: string;
+  message: string;
+} {
   const code =
     typeof err === "object" && err !== null && "code" in err
       ? String((err as { code?: unknown }).code || "")
@@ -118,10 +123,15 @@ function safeErrorMeta(err: unknown): { code?: string; errno?: number; message: 
     typeof err === "object" && err !== null && "errno" in err
       ? Number((err as { errno?: unknown }).errno)
       : undefined;
+  const sqlState =
+    typeof err === "object" && err !== null && "sqlState" in err
+      ? String((err as { sqlState?: unknown }).sqlState || "")
+      : undefined;
   const message = err instanceof Error ? err.message : String(err);
   return {
     code: code || undefined,
     errno: Number.isFinite(errno) ? errno : undefined,
+    sqlState: sqlState || undefined,
     message,
   };
 }

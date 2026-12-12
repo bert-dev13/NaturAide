@@ -10,7 +10,7 @@ export const migration: Migration = {
   domain: "researcher",
   name: "Add evidenceClassification, isomericSmiles, and inchiKey to plant_compounds and sync expanded Sambong catalog",
   up: async (conn) => {
-    await ensurePlantCompoundsTable();
+    await ensurePlantCompoundsTable(conn);
 
     await addColumnIfNotExists(
       conn,
@@ -32,7 +32,7 @@ export const migration: Migration = {
     );
 
     // Sync curated + expanded catalog (preserving existing IDs and relationships)
-    await syncPhytochemicalCatalog();
+    await syncPhytochemicalCatalog(conn);
   },
 };
 

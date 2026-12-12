@@ -64,14 +64,24 @@ function publicDatabaseMessage(kind: FailureKind, action: "availability" | "regi
   return "Registration could not be saved because of a database error.";
 }
 
-function logRegistrationFailure(kind: FailureKind, error: unknown) {
+function logRegistrationFailure(kind: FailureKind, operation: string, error: unknown) {
   const code = errorCode(error);
   const errno =
     typeof error === "object" && error !== null && "errno" in error
       ? (error as { errno?: number }).errno
       : undefined;
+  const sqlState =
+    typeof error === "object" && error !== null && "sqlState" in error
+      ? String((error as { sqlState?: unknown }).sqlState || "")
+      : undefined;
   const message = error instanceof Error ? error.message : "Unknown registration error";
-  console.error(`[register] ${kind}`, { code: code || undefined, errno, message });
+  console.error(`[register] ${kind}`, {
+    operation,
+    code: code || undefined,
+    errno,
+    sqlState: sqlState || undefined,
+    message,
+  });
 }
 
 export async function GET(request: Request) {
@@ -103,7 +113,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, available: true });
   } catch (error) {
     const kind = classifyDatabaseError(error);
-    logRegistrationFailure(kind, error);
+    logRegistrationFailure(kind, "GET:check-email-availability", error);
     return NextResponse.json(
       { success: false, error: publicDatabaseMessage(kind, "availability"), failure: kind },
       { status: 500 }
@@ -143,7 +153,7 @@ export async function POST(request: Request) {
     try {
       hashedPassword = await bcrypt.hash(password, 10);
     } catch (error) {
-      logRegistrationFailure("password hashing", error);
+      logRegistrationFailure("password hashing", "POST:hash-password", error);
       return NextResponse.json(
         {
           success: false,
@@ -261,7 +271,7 @@ export async function POST(request: Request) {
     }
 
     const kind = classifyDatabaseError(error);
-    logRegistrationFailure(kind, error);
+    logRegistrationFailure(kind, "POST:create-community-account", error);
     return NextResponse.json(
       { success: false, error: publicDatabaseMessage(kind, "registration"), failure: kind },
       { status: 500 }

@@ -82,22 +82,28 @@ export const migration: Migration = {
       );
     }
 
-    // Ensure botanical-lagundi-leaf-tea has a clear classification and ingredient entry
-    await conn.query(
-      `UPDATE herbal_products
-       SET productClassification = COALESCE(productClassification, 'TRADITIONALLY_USED_HERBAL_PRODUCT'),
-           updatedAt = CURRENT_TIMESTAMP(3)
-       WHERE id = 'botanical-lagundi-leaf-tea'`
-    );
+    const [lagundiTeaExists] = (await conn.query(
+      `SELECT id FROM herbal_products WHERE id = 'botanical-lagundi-leaf-tea' LIMIT 1`
+    )) as [Array<{ id: string }>, unknown];
 
-    const [teaIngs] = (await conn.query(
-      `SELECT id FROM product_ingredients WHERE productId = 'botanical-lagundi-leaf-tea' LIMIT 1`
-    )) as [Array<{ id: number }>, unknown];
-    if (!teaIngs || teaIngs.length === 0) {
+    if (lagundiTeaExists && lagundiTeaExists.length > 0) {
+      // Ensure botanical-lagundi-leaf-tea has a clear classification and ingredient entry
       await conn.query(
-        `INSERT INTO product_ingredients (productId, ingredientName, strength, ingredientType)
-         VALUES ('botanical-lagundi-leaf-tea', 'Vitex negundo L. (Lagundi Dried Leaf)', 'Standard herbal tea bag', 'ACTIVE_HERBAL')`
+        `UPDATE herbal_products
+         SET productClassification = COALESCE(productClassification, 'TRADITIONALLY_USED_HERBAL_PRODUCT'),
+             updatedAt = CURRENT_TIMESTAMP(3)
+         WHERE id = 'botanical-lagundi-leaf-tea'`
       );
+
+      const [teaIngs] = (await conn.query(
+        `SELECT id FROM product_ingredients WHERE productId = 'botanical-lagundi-leaf-tea' LIMIT 1`
+      )) as [Array<{ id: number }>, unknown];
+      if (!teaIngs || teaIngs.length === 0) {
+        await conn.query(
+          `INSERT INTO product_ingredients (productId, ingredientName, strength, ingredientType)
+           VALUES ('botanical-lagundi-leaf-tea', 'Vitex negundo L. (Lagundi Dried Leaf)', 'Standard herbal tea bag', 'ACTIVE_HERBAL')`
+        );
+      }
     }
 
     // 3. Normalize dosage forms cleanly
@@ -143,24 +149,26 @@ export const migration: Migration = {
     }
 
     // Ensure botanical-lagundi-leaf-tea has an explicit UNVERIFIED regulatory record rather than appearing "Registered"
-    const [lagundiTeaReg] = (await conn.query(
-      `SELECT id FROM product_regulatory_records WHERE productId = 'botanical-lagundi-leaf-tea' LIMIT 1`
-    )) as [Array<{ id: number }>, unknown];
-    if (!lagundiTeaReg || lagundiTeaReg.length === 0) {
-      await conn.query(
-        `INSERT INTO product_regulatory_records
-          (productId, regulatoryAgency, registrationNumber, registrationStatus, classification, verificationSource, verification_status, verification_notes)
-         VALUES (
-           'botanical-lagundi-leaf-tea',
-           'Philippine FDA',
-           '',
-           'Unverified / No FDA CPR on File',
-           'TRADITIONALLY_USED_HERBAL_PRODUCT',
-           'Pending FDA Verification Portal Check',
-           'UNVERIFIED',
-           'No Philippine FDA CPR number on file; traditional herbal preparation reference requiring manual verification.'
-         )`
-      );
+    if (lagundiTeaExists && lagundiTeaExists.length > 0) {
+      const [lagundiTeaReg] = (await conn.query(
+        `SELECT id FROM product_regulatory_records WHERE productId = 'botanical-lagundi-leaf-tea' LIMIT 1`
+      )) as [Array<{ id: number }>, unknown];
+      if (!lagundiTeaReg || lagundiTeaReg.length === 0) {
+        await conn.query(
+          `INSERT INTO product_regulatory_records
+            (productId, regulatoryAgency, registrationNumber, registrationStatus, classification, verificationSource, verification_status, verification_notes)
+           VALUES (
+             'botanical-lagundi-leaf-tea',
+             'Philippine FDA',
+             '',
+             'Unverified / No FDA CPR on File',
+             'TRADITIONALLY_USED_HERBAL_PRODUCT',
+             'Pending FDA Verification Portal Check',
+             'UNVERIFIED',
+             'No Philippine FDA CPR number on file; traditional herbal preparation reference requiring manual verification.'
+           )`
+        );
+      }
     }
   },
 };
