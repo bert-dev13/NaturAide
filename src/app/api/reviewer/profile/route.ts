@@ -38,6 +38,12 @@ export async function GET() {
       success: true,
       profile: {
         ...rows[0],
+        areasOfExpertise:
+          rows[0].areasOfExpertise ??
+          "Pharmacokinetics, Botanical Drug Interactions, Standardized Formulations, Safety Screening",
+        bio:
+          rows[0].bio ??
+          "Board-certified clinical pharmacist with 12+ years evaluating phytomedicinal monographs, adverse event toxicology, and botanical dosage form stability.",
         assignedAreas: areas.map((a: any) => a.areaKey),
       },
     });
