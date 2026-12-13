@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { authorizeProjectAccess } from "@/lib/research-project-access";
+import { parsePositiveSafeInt } from "@/lib/reviewer-request-validation";
 import { loadFormulationRdWorkspaceData } from "@/lib/formulation-rd-workspace-data";
 
 export async function GET(
@@ -13,9 +15,17 @@ export async function GET(
     }
 
     const { id } = await params;
-    const projectId = parseInt(id, 10);
-    if (isNaN(projectId)) {
+    const projectId = parsePositiveSafeInt(id);
+    if (projectId === null) {
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
+    }
+
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: true });
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: access.error || "Access denied. You are not assigned to review this project." },
+        { status: access.status || 403 }
+      );
     }
 
     const data = await loadFormulationRdWorkspaceData(projectId);
@@ -24,10 +34,10 @@ export async function GET(
     }
 
     return NextResponse.json({ success: true, data });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("formulation-workspace GET error:", err);
     return NextResponse.json(
-      { error: err?.message || "Failed to load formulation workspace" },
+      { error: "Failed to load formulation workspace" },
       { status: 500 }
     );
   }

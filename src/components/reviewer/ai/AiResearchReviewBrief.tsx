@@ -49,8 +49,9 @@ export default function AiResearchReviewBrief({
   const [brief, setBrief] = useState<AiReviewBrief | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeSpecialty, setActiveSpecialty] = useState<string>("OVERALL");
+  const [activeSpecialty, setActiveSpecialty] = useState<string>("");
   const [authorizedSpecialties, setAuthorizedSpecialties] = useState<string[]>([]);
+  const [canAccessOverall, setCanAccessOverall] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
   const [regenerating, setRegenerating] = useState<boolean>(false);
 
@@ -70,8 +71,10 @@ export default function AiResearchReviewBrief({
       else setLoading(true);
       setError(null);
 
-      const targetSpec = specialty || activeSpecialty;
-      const url = `/api/reviewer/reviews/${assignmentId}/ai-brief?specialty=${encodeURIComponent(targetSpec)}`;
+      const targetSpec = specialty !== undefined ? specialty : activeSpecialty;
+      const url = targetSpec
+        ? `/api/reviewer/reviews/${assignmentId}/ai-brief?specialty=${encodeURIComponent(targetSpec)}`
+        : `/api/reviewer/reviews/${assignmentId}/ai-brief`;
       const res = await fetch(url);
       const json = await res.json();
 
@@ -79,14 +82,23 @@ export default function AiResearchReviewBrief({
         throw new Error(json.error || "Failed to load AI review brief");
       }
 
+      const nextAuthorized = Array.isArray(json.authorizedSpecialties)
+        ? json.authorizedSpecialties.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0)
+        : [];
+      const nextCanOverall = json.canAccessOverall === true;
+
       setBrief(json.brief);
       setChecklist(json.brief?.checklistItems || []);
-      if (json.authorizedSpecialties && json.authorizedSpecialties.length > 0) {
-        setAuthorizedSpecialties(json.authorizedSpecialties);
-      }
-      if (json.activeSpecialty) {
-        setActiveSpecialty(json.activeSpecialty);
-      }
+      setAuthorizedSpecialties(nextAuthorized);
+      setCanAccessOverall(nextCanOverall);
+
+      const resolvedActive =
+        typeof json.activeSpecialty === "string" && json.activeSpecialty.trim()
+          ? json.activeSpecialty
+          : typeof json.defaultSpecialty === "string" && json.defaultSpecialty.trim()
+          ? json.defaultSpecialty
+          : nextAuthorized[0] || (nextCanOverall ? "OVERALL" : "");
+      setActiveSpecialty(resolvedActive);
     } catch (err: any) {
       console.error("AI brief error:", err);
       setError(err.message || "Unable to generate review brief");
@@ -97,15 +109,21 @@ export default function AiResearchReviewBrief({
   };
 
   useEffect(() => {
-    fetchBrief();
+    setActiveSpecialty("");
+    setAuthorizedSpecialties([]);
+    setCanAccessOverall(false);
+    fetchBrief("");
   }, [assignmentId]);
 
   const handleSwitchSpecialty = (specKey: string) => {
+    if (specKey === "OVERALL" && !canAccessOverall) return;
+    if (specKey !== "OVERALL" && !authorizedSpecialties.includes(specKey)) return;
     setActiveSpecialty(specKey);
     fetchBrief(specKey);
   };
 
   const handleRegenerate = async () => {
+    if (!activeSpecialty) return;
     try {
       setRegenerating(true);
       const res = await fetch(`/api/reviewer/reviews/${assignmentId}/ai-brief`, {
@@ -115,6 +133,9 @@ export default function AiResearchReviewBrief({
       });
       if (res.ok) {
         await fetchBrief(activeSpecialty);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || "Failed to regenerate AI review brief");
       }
     } catch (e) {
       console.error(e);
@@ -124,6 +145,7 @@ export default function AiResearchReviewBrief({
   };
 
   const handleToggleChecklistItem = async (item: AiChecklistItem) => {
+    if (!activeSpecialty) return;
     const nextChecked = !item.checked;
     setTogglingItem(item.id);
 
@@ -133,7 +155,7 @@ export default function AiResearchReviewBrief({
     );
 
     try {
-      await fetch(`/api/reviewer/reviews/${assignmentId}/checklist-toggle`, {
+      const res = await fetch(`/api/reviewer/reviews/${assignmentId}/checklist-toggle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -142,6 +164,9 @@ export default function AiResearchReviewBrief({
           specialty: activeSpecialty,
         }),
       });
+      if (!res.ok) {
+        throw new Error("Checklist update rejected by server");
+      }
     } catch (err) {
       console.error("Checklist toggle error:", err);
       // Revert on failure
@@ -315,23 +340,22 @@ export default function AiResearchReviewBrief({
           Perspective:
         </span>
 
-        {/* Overall Synthesis */}
-        <button
-          onClick={() => handleSwitchSpecialty("OVERALL")}
-          className={`px-3 py-1 rounded-xl font-bold transition-all shrink-0 cursor-pointer text-xs ${
-            activeSpecialty === "OVERALL"
-              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-          }`}
-        >
-          Overall Synthesis
-        </button>
+        {/* Overall Synthesis — shown ONLY when explicitly authorized by the API */}
+        {canAccessOverall && (
+          <button
+            onClick={() => handleSwitchSpecialty("OVERALL")}
+            className={`px-3 py-1 rounded-xl font-bold transition-all shrink-0 cursor-pointer text-xs ${
+              activeSpecialty === "OVERALL"
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+            }`}
+          >
+            Overall Synthesis
+          </button>
+        )}
 
-        {/* Authorized or All Specializations */}
-        {(authorizedSpecialties.length > 0
-          ? authorizedSpecialties
-          : ["pharmacognosy", "bioinformatics", "pharmacology", "formulation", "clinical_safety"]
-        ).map((specKey) => {
+        {/* Authorized Specializations returned by the API */}
+        {authorizedSpecialties.map((specKey) => {
           const isActive = activeSpecialty === specKey;
           return (
             <button
@@ -347,6 +371,12 @@ export default function AiResearchReviewBrief({
             </button>
           );
         })}
+
+        {!loading && !canAccessOverall && authorizedSpecialties.length === 0 && (
+          <span className="text-[11px] text-slate-500 italic">
+            No authorized review specialties available
+          </span>
+        )}
       </div>
 
       {/* 3. MAIN EXPANDABLE BRIEF CONTENT */}

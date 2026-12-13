@@ -319,10 +319,10 @@ export async function getOrGenerateReviewBrief(
 ): Promise<AiReviewBrief> {
   const normKey = specialtyKey === "OVERALL" ? "OVERALL" : normalizeReviewAreaKey(specialtyKey);
 
-  // 1. Check cache in review_ai_summaries
+  // 1. Check cache in review_ai_briefs
   if (!forceRegenerate) {
     const [cachedRows]: any = await pool.query(
-      `SELECT * FROM review_ai_summaries WHERE submissionId = ? AND specialtyKey = ? LIMIT 1`,
+      `SELECT * FROM review_ai_briefs WHERE submissionId = ? AND specialtyKey = ? LIMIT 1`,
       [submissionId, normKey]
     );
 
@@ -485,10 +485,10 @@ Provide a JSON object with these exact keys:
     }
   }
 
-  // 4. Persist to review_ai_summaries table
+  // 4. Persist to review_ai_briefs table
   await pool.query(
     `
-    INSERT INTO review_ai_summaries (
+    INSERT INTO review_ai_briefs (
       projectId, submissionId, versionTag, specialtyKey,
       executiveSummary, researchObjectives, formulationFindings,
       insilicoFindings, molecularDockingResults, scientificEvidence,

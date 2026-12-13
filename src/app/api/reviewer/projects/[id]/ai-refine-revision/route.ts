@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import pool from "@/lib/db";
 import { callTogetherChat } from "@/lib/ai/together-provider";
+import { authorizeProjectAccess } from "@/lib/research-project-access";
+import { parsePositiveSafeInt, validateAiRefinePayload } from "@/lib/reviewer-request-validation";
 
 export async function POST(
   request: Request,
@@ -14,26 +16,32 @@ export async function POST(
     }
 
     const { id } = await params;
-    const projectId = parseInt(id, 10);
-    if (isNaN(projectId)) {
+    const projectId = parsePositiveSafeInt(id);
+    if (projectId === null) {
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
-    const body = await request.json();
-    const {
-      rawComment,
-      rawRecommendation = "",
-      sectionName = "Section 1 · Formulation R&D",
-      areaKey = "formulation",
-      mode = "polish", // 'polish' | 'structure' | 'monograph' | 'clarity'
-    } = body;
-
-    if (!rawComment || typeof rawComment !== "string" || !rawComment.trim()) {
+    // Verify reviewer is assigned to this project (via review_assignments or review_area_coverage)
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: true });
+    if (!access.allowed) {
       return NextResponse.json(
-        { error: "Reviewer comment or observation is required for AI assistance." },
-        { status: 400 }
+        { error: access.error || "Access denied. You are not assigned to review this project." },
+        { status: access.status || 403 }
       );
     }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
+
+    const validated = validateAiRefinePayload(rawBody);
+    if (!validated.ok) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
+    }
+    const { rawComment, rawRecommendation, sectionName, areaKey, mode } = validated;
 
     // Retrieve project context
     let plantName = "Botanical Subject";
@@ -113,10 +121,10 @@ Return a JSON object with:
       success: true,
       ...aiOutput,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/reviewer/projects/[id]/ai-refine-revision error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to generate AI revision assistance" },
+      { error: "Failed to generate AI revision assistance" },
       { status: 500 }
     );
   }
@@ -155,7 +163,7 @@ function generateSmartFallbackRevision(
   } else if (mode === "monograph") {
     polished = `Technical evaluation indicates that the submitted ${sectionName} data requires alignment with standardized monograph quality criteria (ICH Q6A / USP Specifications). Observation: ${trimmed}`;
     actionRec = [
-      `1. Verify critical quality attributes (CQA) including pH window (5.5 – 6.5), rheological viscosity, and microbial limits.`,
+      `1. Verify critical quality attributes (CQA) including the target pH window according to the applicable monograph and dosage form, rheological viscosity, and microbial limits.`,
       `2. Supply empirical assay validation or peer-reviewed literature corroborating extract yield and bioavailability.`,
       `3. Resubmit updated specification matrix for formal sign-off.`,
     ].join("\n");

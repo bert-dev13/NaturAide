@@ -152,7 +152,7 @@ export async function ensureReviewTables() {
     await pool.query("ALTER TABLE professional_reviews ADD COLUMN checklistData TEXT NULL");
   } catch {}
 
-  // 4. review_step_approvals: Persistent per-step approval tracking in MySQL
+  // 4. review_step_approvals: Persistent per-step approval tracking in MySQL (submission-scoped)
   await pool.query(`
     CREATE TABLE IF NOT EXISTS review_step_approvals (
       id INT NOT NULL AUTO_INCREMENT,
@@ -163,8 +163,9 @@ export async function ensureReviewTables() {
       reviewerId INT NOT NULL,
       approvedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
       PRIMARY KEY (id),
-      UNIQUE KEY uq_rsa_proj_sec_step (projectId, sectionKey, stepNumber),
-      KEY idx_rsa_proj (projectId)
+      UNIQUE KEY uq_rsa_proj_sub_sec_step (projectId, submissionId, sectionKey, stepNumber),
+      KEY idx_rsa_proj (projectId),
+      KEY idx_rsa_proj_sub (projectId, submissionId)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
@@ -323,20 +324,21 @@ async function markAreaCoverageApproved(params: {
       `All ${totalSteps} steps in ${sectionKey.toUpperCase()} approved by specialist reviewer.`,
     ]
   );
-  // Full step approval closes open findings for this specialty
+  // Full step approval closes open findings for this specialty on this submission version only
   await pool.query(
     `UPDATE review_feedback
      SET status = 'RESOLVED', resolvedAt = CURRENT_TIMESTAMP(3), updatedAt = CURRENT_TIMESTAMP(3)
      WHERE projectId = ?
+       AND submissionId = ?
        AND LOWER(REPLACE(areaKey, '-', '_')) IN (?)
        AND status IN ('OPEN', 'IN_REVIEW', 'IN_PROGRESS', 'PENDING', 'ADDRESSED')`,
-    [projectId, matchKeys.map((k) => k.toLowerCase().replace(/-/g, "_"))]
+    [projectId, submissionId, matchKeys.map((k) => k.toLowerCase().replace(/-/g, "_"))]
   );
 }
 
 /**
- * When every current section step is approved but coverage still says Pending/In Review
- * (e.g. after SECTION_TOTAL_STEPS shrinks), promote coverage to APPROVED.
+ * When every current section step is approved for a submission version but coverage
+ * still says Pending/In Review, promote coverage to APPROVED for that submission only.
  */
 export async function syncCoverageFromStepApprovals(
   projectId: number,
@@ -344,16 +346,19 @@ export async function syncCoverageFromStepApprovals(
   approvedSteps?: ProjectApprovedSteps
 ): Promise<boolean> {
   await ensureReviewTables();
-  const steps = approvedSteps || (await getProjectApprovedSteps(projectId));
+  if (!Number.isSafeInteger(submissionId) || submissionId <= 0) {
+    return false;
+  }
+  const steps = approvedSteps || (await getProjectApprovedSteps(projectId, submissionId));
   const [covRows]: any = await pool.query(
     "SELECT id, areaKey, reviewerId, status FROM review_area_coverage WHERE submissionId = ?",
     [submissionId]
   );
   const [stepReviewerRows]: any = await pool.query(
     `SELECT sectionKey, reviewerId FROM review_step_approvals
-     WHERE projectId = ? AND reviewerId IS NOT NULL
+     WHERE projectId = ? AND submissionId = ? AND reviewerId IS NOT NULL
      ORDER BY approvedAt DESC`,
-    [projectId]
+    [projectId, submissionId]
   );
   const reviewerBySection: Partial<Record<"section1" | "section2" | "section3", number>> = {};
   for (const row of stepReviewerRows || []) {
@@ -403,19 +408,26 @@ export async function syncCoverageFromStepApprovals(
 }
 
 /**
- * Fetch persistent step approvals for a project from MySQL database.
+ * Fetch persistent step approvals for a specific submission version of a project.
+ * Never falls back to project-wide approvals when submissionId is missing or invalid.
  */
-export async function getProjectApprovedSteps(projectId: number): Promise<ProjectApprovedSteps> {
+export async function getProjectApprovedSteps(
+  projectId: number,
+  submissionId: number
+): Promise<ProjectApprovedSteps> {
   await ensureReviewTables();
-  const [rows]: any = await pool.query(
-    "SELECT sectionKey, stepNumber FROM review_step_approvals WHERE projectId = ? ORDER BY stepNumber ASC",
-    [projectId]
-  );
   const result: ProjectApprovedSteps = {
     section1: [],
     section2: [],
     section3: [],
   };
+  if (!Number.isSafeInteger(submissionId) || submissionId <= 0) {
+    return result;
+  }
+  const [rows]: any = await pool.query(
+    "SELECT sectionKey, stepNumber FROM review_step_approvals WHERE projectId = ? AND submissionId = ? ORDER BY stepNumber ASC",
+    [projectId, submissionId]
+  );
   for (const r of rows || []) {
     const k = r.sectionKey as keyof ProjectApprovedSteps;
     if (result[k] && !result[k].includes(Number(r.stepNumber))) {
@@ -426,7 +438,8 @@ export async function getProjectApprovedSteps(projectId: number): Promise<Projec
 }
 
 /**
- * Toggle or explicitly set step approval in MySQL, automatically updating section & project statuses.
+ * Toggle or explicitly set step approval in MySQL for a specific submission version,
+ * automatically updating section & project statuses for that submission only.
  */
 export async function toggleStepApproval(
   projectId: number,
@@ -445,26 +458,17 @@ export async function toggleStepApproval(
 }> {
   await ensureReviewTables();
 
-  // 1. Check if step is currently approved in DB
-  const [existing]: any = await pool.query(
-    "SELECT id FROM review_step_approvals WHERE projectId = ? AND sectionKey = ? AND stepNumber = ? LIMIT 1",
-    [projectId, sectionKey, stepNumber]
-  );
-  const isCurrentlyApproved = existing && existing.length > 0;
+  const effectiveSubId = Number(submissionId);
+  if (!Number.isSafeInteger(effectiveSubId) || effectiveSubId <= 0) {
+    const err: any = new Error("A valid submissionId is required to toggle step approvals.");
+    err.status = 400;
+    throw err;
+  }
+
   // Once approved, steps remain approved unless explicitly disapproved with explicitApproved === false
   const shouldApprove = explicitApproved !== undefined ? explicitApproved : true;
 
-  // 2. Resolve submissionId if not provided
-  let effectiveSubId = submissionId;
-  if (!effectiveSubId) {
-    const [subRows]: any = await pool.query(
-      "SELECT id FROM review_submissions WHERE projectId = ? ORDER BY reviewRound DESC, id DESC LIMIT 1",
-      [projectId]
-    );
-    effectiveSubId = subRows[0]?.id || null;
-  }
-
-  // 3. Persist change to review_step_approvals
+  // 1. Persist change to review_step_approvals scoped strictly to (projectId, submissionId, sectionKey, stepNumber)
   if (shouldApprove) {
     await pool.query(
       `INSERT INTO review_step_approvals (projectId, submissionId, sectionKey, stepNumber, reviewerId, approvedAt)
@@ -474,13 +478,13 @@ export async function toggleStepApproval(
     );
   } else {
     await pool.query(
-      "DELETE FROM review_step_approvals WHERE projectId = ? AND sectionKey = ? AND stepNumber = ?",
-      [projectId, sectionKey, stepNumber]
+      "DELETE FROM review_step_approvals WHERE projectId = ? AND submissionId = ? AND sectionKey = ? AND stepNumber = ?",
+      [projectId, effectiveSubId, sectionKey, stepNumber]
     );
   }
 
-  // 4. Fetch updated step list for this section & project
-  const allApproved = await getProjectApprovedSteps(projectId);
+  // 2. Fetch updated step list for this submission version only
+  const allApproved = await getProjectApprovedSteps(projectId, effectiveSubId);
   const totalSteps = SECTION_TOTAL_STEPS[sectionKey];
   const secSteps = (allApproved[sectionKey] || []).filter(
     (n) => Number(n) >= 1 && Number(n) <= totalSteps
@@ -489,12 +493,12 @@ export async function toggleStepApproval(
   const isSectionFullyApproved = approvedCount >= totalSteps;
   const areaKey = SECTION_TO_AREA_MAP[sectionKey];
 
-  // 5. Update section-level coverage & assignments in DB
-  if (effectiveSubId && areaKey) {
+  // 3. Update section-level coverage & assignments in DB for this submission only
+  if (areaKey) {
     if (isSectionFullyApproved) {
       await markAreaCoverageApproved({
         projectId,
-        submissionId: Number(effectiveSubId),
+        submissionId: effectiveSubId,
         areaKey,
         reviewerId,
         sectionKey,
@@ -558,25 +562,23 @@ export async function toggleStepApproval(
 }
 
 /**
- * Mark all steps of a section as approved in MySQL when an entire section is approved.
+ * Mark all steps of a section as approved in MySQL for a specific submission version.
  */
 export async function approveAllSectionSteps(
   projectId: number,
   sectionKey: "section1" | "section2" | "section3",
   reviewerId: number,
-  submissionId?: number | null
+  submissionId: number
 ): Promise<ProjectApprovedSteps> {
   await ensureReviewTables();
-  const total = SECTION_TOTAL_STEPS[sectionKey];
-
-  let effectiveSubId = submissionId;
-  if (!effectiveSubId) {
-    const [subRows]: any = await pool.query(
-      "SELECT id FROM review_submissions WHERE projectId = ? ORDER BY reviewRound DESC, id DESC LIMIT 1",
-      [projectId]
-    );
-    effectiveSubId = subRows[0]?.id || null;
+  const effectiveSubId = Number(submissionId);
+  if (!Number.isSafeInteger(effectiveSubId) || effectiveSubId <= 0) {
+    const err: any = new Error("A valid submissionId is required to approve section steps.");
+    err.status = 400;
+    throw err;
   }
+
+  const total = SECTION_TOTAL_STEPS[sectionKey];
 
   for (let s = 1; s <= total; s++) {
     await pool.query(
@@ -588,10 +590,10 @@ export async function approveAllSectionSteps(
   }
 
   const areaKey = SECTION_TO_AREA_MAP[sectionKey];
-  if (effectiveSubId && areaKey) {
+  if (areaKey) {
     await markAreaCoverageApproved({
       projectId,
-      submissionId: Number(effectiveSubId),
+      submissionId: effectiveSubId,
       areaKey,
       reviewerId,
       sectionKey,
@@ -600,7 +602,7 @@ export async function approveAllSectionSteps(
     await evaluateOverallApproval(effectiveSubId, projectId);
   }
 
-  return getProjectApprovedSteps(projectId);
+  return getProjectApprovedSteps(projectId, effectiveSubId);
 }
 
 export async function findReviewerForArea(areaKey: string, excludeUserId?: number): Promise<number | null> {

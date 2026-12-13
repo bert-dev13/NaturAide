@@ -368,6 +368,7 @@ async function calculateV2ProjectProgressUnsafe(projectId: number): Promise<V2Se
   const currentDbStatus = projectRows[0]?.status || "Draft";
   // Query latest review submission & specialty approvals for Step 4
   let hasSubmittedForReview = false;
+  let latestSubId: number | null = null;
   let approvedSpecialtiesCount = 0;
   let revisionRequestedCount = 0;
   try {
@@ -377,7 +378,7 @@ async function calculateV2ProjectProgressUnsafe(projectId: number): Promise<V2Se
     );
     if (subRows && subRows.length > 0) {
       hasSubmittedForReview = true;
-      const latestSubId = subRows[0].id;
+      latestSubId = Number(subRows[0].id);
       const [covRows]: any = await pool.query(
         "SELECT status FROM review_area_coverage WHERE submissionId = ?",
         [latestSubId]
@@ -494,14 +495,16 @@ async function calculateV2ProjectProgressUnsafe(projectId: number): Promise<V2Se
       ? 100
       : Math.round((sec3CompletedCount / 3) * 100);
 
-  // Query live reviewer step approvals from review_step_approvals
+  // Query live reviewer step approvals for the latest submission version only
   let approvedSteps = {
     section1: [] as number[],
     section2: [] as number[],
     section3: [] as number[],
   };
   try {
-    approvedSteps = await getProjectApprovedSteps(projectId);
+    if (latestSubId !== null) {
+      approvedSteps = await getProjectApprovedSteps(projectId, latestSubId);
+    }
   } catch {
     // fallback if table query fails
   }

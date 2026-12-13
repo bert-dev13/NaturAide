@@ -246,7 +246,7 @@ async function runTests() {
     await pool.query("DELETE FROM review_step_approvals WHERE projectId = ?", [projectId]);
 
     // Initial state: 0 approved steps
-    let approvedSteps = await getProjectApprovedSteps(projectId);
+    let approvedSteps = await getProjectApprovedSteps(projectId, submissionId);
     assert(
       approvedSteps.section1.length === 0 &&
       approvedSteps.section2.length === 0 &&
@@ -330,13 +330,13 @@ async function runTests() {
     // Verify Section 2 (7 steps) bulk approve
     console.log("  Approving all 7 steps of Section 2 (Bioinformatics)...");
     await approveAllSectionSteps(projectId, "section2", reviewerId, submissionId);
-    let checkSteps = await getProjectApprovedSteps(projectId);
+    let checkSteps = await getProjectApprovedSteps(projectId, submissionId);
     assert(checkSteps.section2.length === 7, "Section 2 has all 7 steps approved in MySQL");
 
     // Verify Section 3 (3 steps) bulk approve
     console.log("  Approving all 3 steps of Section 3 (Clinical Pharmacology & Paper Review)...");
     await approveAllSectionSteps(projectId, "section3", reviewerId, submissionId);
-    checkSteps = await getProjectApprovedSteps(projectId);
+    checkSteps = await getProjectApprovedSteps(projectId, submissionId);
     assert(checkSteps.section3.length === 3, "Section 3 has all 3 steps approved in MySQL");
 
     const [covRows]: any = await pool.query("SELECT areaKey, status, reviewerId FROM review_area_coverage WHERE submissionId = ?", [submissionId]);

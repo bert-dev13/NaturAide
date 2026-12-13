@@ -436,7 +436,10 @@ export async function getProjectProfessionalApprovalState(
 
   // Build specialties for the latest submission (or default Pending when not yet submitted)
   const latestSubId = latestSub ? Number(latestSub.id) : null;
-  const approvedSteps = await getProjectApprovedSteps(projectId);
+  const approvedSteps =
+    latestSubId !== null
+      ? await getProjectApprovedSteps(projectId, latestSubId)
+      : { section1: [], section2: [], section3: [] };
 
   // Heal desync: all current steps approved but coverage still Pending/In Review
   // (common after SECTION_TOTAL_STEPS changes, e.g. section2 8→7).

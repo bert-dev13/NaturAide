@@ -43,8 +43,12 @@ import { migration as m036 } from "../../migrations/036_reviewer_status_columns_
 import { migration as m037 } from "../../migrations/037_assistant_conversations_project_columns";
 import { migration as m038 } from "../../migrations/038_researcher_batch_composition_snapshot";
 import { migration as m039 } from "../../migrations/039_research_completion_status_compat";
+import { migration as m040 } from "../../migrations/040_reconcile_knowledge_integration_columns";
+import { migration as m041 } from "../../migrations/041_reviewer_checklist_and_ai_summaries";
+import { migration as m042 } from "../../migrations/042_reviewer_ai_briefs";
+import { migration as m043 } from "../../migrations/043_submission_scoped_step_approvals";
 
-// Ordered strictly by migration dependency sequence (001 -> 039).
+// Ordered strictly by migration dependency sequence (001 -> 043).
 // Note: 001_shared_core_users and 004_community_plants_guides run before dependent FK tables.
 // Built lazily inside a function to avoid circular-import TDZ errors when a migration
 // transitively imports src/lib/db -> src/lib/db-init (e.g., via phytochemical-catalog).
@@ -92,6 +96,10 @@ function getOrderedMigrations(): Migration[] {
     m037,
     m038,
     m039,
+    m040,
+    m041,
+    m042,
+    m043,
   ];
 }
 

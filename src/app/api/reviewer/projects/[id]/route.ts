@@ -300,8 +300,10 @@ export async function GET(
       hydrateSummaryRow
     );
 
-    // 7. Build the 5 Specialty Review Sections Status & State
-    const approvedSteps = await getProjectApprovedSteps(projectId);
+    // 7. Build the 5 Specialty Review Sections Status & State (strictly scoped to activeSub)
+    const approvedSteps = activeSub
+      ? await getProjectApprovedSteps(projectId, Number(activeSub.id))
+      : { section1: [], section2: [], section3: [] };
 
     const specialties = EXPERT_REVIEW_AREAS.map((area) => {
       const cov =
@@ -910,12 +912,12 @@ export async function POST(
         ]
       );
 
-      // Mark any open feedback for this specialty on this project as RESOLVED
+      // Mark any open feedback for this specialty on this submission version as RESOLVED
       await pool.query(
         `UPDATE review_feedback
          SET status = 'RESOLVED', resolvedAt = CURRENT_TIMESTAMP(3), updatedAt = CURRENT_TIMESTAMP(3)
-         WHERE projectId = ? AND areaKey = ? AND status IN ('OPEN', 'IN_REVIEW', 'ADDRESSED')`,
-        [projectId, normAreaKey]
+         WHERE projectId = ? AND submissionId = ? AND areaKey = ? AND status IN ('OPEN', 'IN_REVIEW', 'ADDRESSED')`,
+        [projectId, submissionId, normAreaKey]
       );
 
       // Update coverage & assignment status
