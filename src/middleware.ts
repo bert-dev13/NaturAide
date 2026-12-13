@@ -38,13 +38,20 @@ export async function middleware(request: NextRequest) {
   }
 
   // Private research uploads: authenticated research-side roles only.
-  // (Community users and anonymous visitors must never read research documents.)
+  // Rewrite legacy /uploads/research/:filename to the authenticated API endpoint
+  // backed by UPLOAD_STORAGE_DIR (with fallback to legacy public/uploads/research).
   if (pathname.startsWith("/uploads/research/")) {
     const r = (session?.role || "").toUpperCase();
     if (!session || (r !== "RESEARCHER" && r !== "REVIEWER")) {
       return new NextResponse("Not found", { status: 404 });
     }
-    return NextResponse.next();
+    const filename = pathname.slice("/uploads/research/".length);
+    if (!filename || filename.includes("/") || filename.includes("..")) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const rewriteUrl = request.nextUrl.clone();
+    rewriteUrl.pathname = `/api/researcher/uploads/${filename}`;
+    return NextResponse.rewrite(rewriteUrl);
   }
 
   const role = (session?.role || "").toUpperCase();

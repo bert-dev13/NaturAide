@@ -2,6 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import zlib from "node:zlib";
 import { getManuscriptRecord, getManuscriptStorageDir } from "@/lib/manuscript-upload-service";
+import {
+  getLegacyManuscriptProjectDir,
+  resolveExistingManuscriptPath,
+} from "@/lib/upload-storage";
 
 export interface ExtractedManuscriptPage {
   pageNumber: number;
@@ -555,30 +559,36 @@ export async function extractManuscriptTextForProject(
   const fileName: string | null = manuscript.fileName || snapshotManuscript?.fileName || null;
   let storagePath: string | null = manuscript.storagePath || snapshotManuscript?.storagePath || null;
 
-  // Verify if storagePath exists on disk, or find latest file in storage/manuscripts/project-:id
+  // Resolve portable or legacy storagePath against persistent volume first, then legacy dir
   let fileBuffer: Buffer | null = null;
   if (storagePath) {
     try {
-      fileBuffer = await fs.readFile(/*turbopackIgnore: true*/ storagePath);
+      const resolved = await resolveExistingManuscriptPath(storagePath, projectId);
+      if (resolved) {
+        storagePath = resolved;
+        fileBuffer = await fs.readFile(/*turbopackIgnore: true*/ resolved);
+      }
     } catch {
       fileBuffer = null;
     }
   }
 
   if (!fileBuffer) {
-    try {
-      const dir = getManuscriptStorageDir(projectId);
-      const entries = await fs.readdir(/*turbopackIgnore: true*/ dir);
-      const docFiles = entries
-        .filter((f) => f.toLowerCase().endsWith(".pdf") || f.toLowerCase().endsWith(".docx"))
-        .sort()
-        .reverse();
-      if (docFiles.length > 0) {
-        storagePath = path.join(/*turbopackIgnore: true*/ dir, docFiles[0]);
-        fileBuffer = await fs.readFile(/*turbopackIgnore: true*/ storagePath);
+    for (const dir of [getManuscriptStorageDir(projectId), getLegacyManuscriptProjectDir(projectId)]) {
+      try {
+        const entries = await fs.readdir(/*turbopackIgnore: true*/ dir);
+        const docFiles = entries
+          .filter((f) => f.toLowerCase().endsWith(".pdf") || f.toLowerCase().endsWith(".docx"))
+          .sort()
+          .reverse();
+        if (docFiles.length > 0) {
+          storagePath = path.join(/*turbopackIgnore: true*/ dir, docFiles[0]);
+          fileBuffer = await fs.readFile(/*turbopackIgnore: true*/ storagePath);
+          break;
+        }
+      } catch {
+        fileBuffer = null;
       }
-    } catch {
-      fileBuffer = null;
     }
   }
 

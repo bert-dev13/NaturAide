@@ -2,6 +2,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import pool from "@/lib/db";
+import {
+  getManuscriptProjectDir,
+  resolveExistingManuscriptPath,
+  toPortableManuscriptPath,
+} from "@/lib/upload-storage";
 
 export const MAX_MANUSCRIPT_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -113,7 +118,7 @@ export function validateManuscriptFile(
 }
 
 export function getManuscriptStorageDir(projectId: number): string {
-  return path.join(process.cwd(), "storage", "manuscripts", `project-${projectId}`);
+  return getManuscriptProjectDir(projectId);
 }
 
 export async function saveManuscriptFile(params: {
@@ -142,7 +147,10 @@ export async function saveManuscriptFile(params: {
   const existing = existingRows[0] || null;
   if (existing?.storagePath) {
     try {
-      await fs.unlink(existing.storagePath);
+      const prevDiskPath = await resolveExistingManuscriptPath(existing.storagePath, projectId);
+      if (prevDiskPath) {
+        await fs.unlink(/*turbopackIgnore: true*/ prevDiskPath);
+      }
     } catch {}
   }
 
@@ -151,9 +159,10 @@ export async function saveManuscriptFile(params: {
     .replace(/[^a-zA-Z0-9._-]/g, "_")
     .slice(0, 80) || "manuscript";
   const storedFileName = `${Date.now()}_${safeBase}${validation.extension}`;
-  const storagePath = path.join(dir, storedFileName);
+  const diskPath = path.join(dir, storedFileName);
+  const storagePath = toPortableManuscriptPath(projectId, storedFileName);
 
-  await fs.writeFile(storagePath, buffer);
+  await fs.writeFile(/*turbopackIgnore: true*/ diskPath, buffer);
 
   const fileUrl = `/api/researcher/projects/${projectId}/manuscript/file`;
   const title = existing?.title || `${projectTitle || `Project #${projectId}`} — Research Manuscript`;
@@ -223,7 +232,10 @@ export async function removeManuscriptFile(projectId: number): Promise<void> {
 
   if (existing.storagePath) {
     try {
-      await fs.unlink(existing.storagePath);
+      const diskPath = await resolveExistingManuscriptPath(existing.storagePath, projectId);
+      if (diskPath) {
+        await fs.unlink(/*turbopackIgnore: true*/ diskPath);
+      }
     } catch {}
   }
 

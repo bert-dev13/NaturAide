@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { getResearchUploadsDir } from "@/lib/upload-storage";
 
 export async function POST(request: Request) {
   try {
@@ -33,9 +34,9 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "research");
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const uploadDir = getResearchUploadsDir();
+    if (!fs.existsSync(/*turbopackIgnore: true*/ uploadDir)) {
+      fs.mkdirSync(/*turbopackIgnore: true*/ uploadDir, { recursive: true });
     }
 
     const baseName = path
@@ -47,14 +48,14 @@ export async function POST(request: Request) {
     if (path.dirname(filePath) !== uploadDir) {
       return NextResponse.json({ error: "Invalid file name" }, { status: 400 });
     }
-    fs.writeFileSync(filePath, buffer);
+    fs.writeFileSync(/*turbopackIgnore: true*/ filePath, buffer);
 
-    // Served only through the authenticated /uploads/research/* middleware gate.
-    const publicUrl = `/uploads/research/${safeName}`;
+    // Served exclusively through the authenticated API endpoint (never public static files).
+    const fileUrl = `/api/researcher/uploads/${safeName}`;
 
     return NextResponse.json({
       success: true,
-      url: publicUrl,
+      url: fileUrl,
       filename: file.name,
       size: file.size,
     });
