@@ -27,6 +27,34 @@ export async function GET(
       return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
     }
 
+    if (session.role === "RESEARCHER") {
+      const [owned]: any = await pool.query(
+        "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+        [projectId, session.id]
+      );
+      if (!owned || owned.length === 0) {
+        return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
+      }
+    } else if (session.role === "REVIEWER") {
+      const [assigned]: any = await pool.query(
+        "SELECT id FROM review_assignments WHERE projectId = ? AND reviewerId = ? LIMIT 1",
+        [projectId, session.id]
+      );
+      const [cov]: any =
+        assigned?.length > 0
+          ? [assigned]
+          : await pool.query(
+              "SELECT id FROM review_area_coverage WHERE projectId = ? AND reviewerId = ? LIMIT 1",
+              [projectId, session.id]
+            );
+      if (!cov || cov.length === 0) {
+        return NextResponse.json(
+          { error: "Access denied. You are not assigned to review this project." },
+          { status: 403 }
+        );
+      }
+    }
+
     // Fetch run
     const [runRows]: any = await pool.query(
       `
@@ -142,9 +170,9 @@ export async function GET(
       ligandPdbqt: ligandPdbqtText,
       interactions: interactionAnalysis,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error retrieving docking structure files:", error);
-    return NextResponse.json({ error: error.message || "Failed to load molecular structures" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to load molecular structures" }, { status: 500 });
   }
 }
 

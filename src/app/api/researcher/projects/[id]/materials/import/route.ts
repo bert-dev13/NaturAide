@@ -37,6 +37,14 @@ export async function POST(
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
+    const [owned]: any = await pool.query(
+      "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+      [projectId, session.id]
+    );
+    if (!owned || owned.length === 0) {
+      return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
+    }
+
     const body = await req.json();
     const materials: ImportMaterialPayload[] = Array.isArray(body.materials) ? body.materials : [];
 
@@ -128,7 +136,7 @@ export async function POST(
           ? `Successfully imported ${imported.length} material${imported.length === 1 ? "" : "s"} as Planned inventory.${skipped.length > 0 ? ` (${skipped.length} duplicate${skipped.length === 1 ? "" : "s"} skipped)` : ""}`
           : `All ${skipped.length} material${skipped.length === 1 ? "" : "s"} were already present in project inventory.`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (connection) {
       try {
         await connection.rollback();
@@ -138,7 +146,7 @@ export async function POST(
     }
     console.error("Error importing materials:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to import materials" },
+      { error: "Failed to import materials" },
       { status: 500 }
     );
   } finally {

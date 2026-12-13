@@ -28,6 +28,22 @@ export async function POST(request: NextRequest) {
     let currentConvId = conversationId ? parseInt(conversationId, 10) : null;
     let selectedProjectId = projectId ? parseInt(projectId, 10) : null;
 
+    // 0. Enforce strict project ownership so another researcher's private project/manuscript can never leak
+    if (selectedProjectId && !isNaN(selectedProjectId)) {
+      const [ownedProj]: any = await pool.query(
+        "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+        [selectedProjectId, session.id]
+      );
+      if (!ownedProj || ownedProj.length === 0) {
+        return NextResponse.json(
+          { error: "Selected research project was not found or is not accessible." },
+          { status: 404 }
+        );
+      }
+    } else {
+      selectedProjectId = null;
+    }
+
     // 1. Resolve or create conversation
     if (!currentConvId || isNaN(currentConvId)) {
       // Generate clean title from message
@@ -55,7 +71,15 @@ export async function POST(request: NextRequest) {
           [selectedProjectId, currentConvId]
         );
       } else if (!selectedProjectId && checkConv[0].projectId) {
-        selectedProjectId = checkConv[0].projectId;
+        // Independently verify ownership of inherited conversation.projectId before loading any context/manuscript
+        const inheritedProjectId = Number(checkConv[0].projectId);
+        if (Number.isInteger(inheritedProjectId) && inheritedProjectId > 0) {
+          const [inheritedOwned]: any = await pool.query(
+            "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+            [inheritedProjectId, session.id]
+          );
+          selectedProjectId = inheritedOwned && inheritedOwned.length > 0 ? inheritedProjectId : null;
+        }
       }
     }
 
@@ -122,20 +146,22 @@ export async function POST(request: NextRequest) {
       userMsgId = Number(userMsgInsert.insertId);
     }
 
-    // 4. Fetch recent conversation history for multi-turn context
-    const [historyRows]: any = await pool.query(
-      `SELECT sender, content
+    // 4. Fetch the 8 most recent messages deterministically, then restore chronological order
+    const [historyRowsDesc]: any = await pool.query(
+      `SELECT id, sender, content
        FROM messages
        WHERE conversationId = ? AND id < ?
-       ORDER BY createdAt ASC
+       ORDER BY id DESC
        LIMIT 8`,
       [currentConvId, userMsgId]
     );
 
-    const history: Array<{ role: "user" | "assistant"; content: string }> = historyRows.map((h: any) => ({
-      role: h.sender === "USER" ? "user" : "assistant",
-      content: h.content,
-    }));
+    const history: Array<{ role: "user" | "assistant"; content: string }> = [...historyRowsDesc]
+      .reverse()
+      .map((h: any) => ({
+        role: h.sender === "USER" ? "user" : "assistant",
+        content: h.content,
+      }));
 
     // 5. Retrieve grounded project context across Stages 1–6
     let projectRecord = null;
@@ -189,10 +215,10 @@ export async function POST(request: NextRequest) {
       sources: aiResult.sources || [],
       model: aiResult.model,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in researcher assistant chat:", error);
     return NextResponse.json(
-      { error: error?.message || "An error occurred while generating the response" },
+      { error: "Unable to complete the AI response right now. Please try again." },
       { status: 500 }
     );
   }

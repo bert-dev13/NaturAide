@@ -221,8 +221,9 @@ export default function ResearchProjectsManager() {
 
       const deletedId = projectToDelete.id;
       const deletedStatus = (projectToDelete.status || "").toUpperCase();
+      const wasArchived = data.action === "ARCHIVED" || Boolean(data.preservedReviewRecords);
 
-      // Remove from list immediately
+      // Remove from list immediately (archived projects move to the Archived tab)
       setProjects((prev) => prev.filter((p) => p.id !== deletedId));
 
       // Refresh / recalculate tabCounts immediately
@@ -238,19 +239,30 @@ export default function ResearchProjectsManager() {
 
         return {
           ...prev,
-          ALL: Math.max(0, prev.ALL - 1),
+          ALL: isArchived ? prev.ALL : Math.max(0, prev.ALL - 1),
           ACTIVE: isActive ? Math.max(0, prev.ACTIVE - 1) : prev.ACTIVE,
           UNDER_REVIEW: isReview ? Math.max(0, prev.UNDER_REVIEW - 1) : prev.UNDER_REVIEW,
           REVISION_REQUIRED: isRevision ? Math.max(0, prev.REVISION_REQUIRED - 1) : prev.REVISION_REQUIRED,
           COMPLETED: isCompleted ? Math.max(0, prev.COMPLETED - 1) : prev.COMPLETED,
-          ARCHIVED: isArchived ? Math.max(0, prev.ARCHIVED - 1) : prev.ARCHIVED,
+          ARCHIVED: wasArchived
+            ? isArchived
+              ? prev.ARCHIVED
+              : prev.ARCHIVED + 1
+            : isArchived
+              ? Math.max(0, prev.ARCHIVED - 1)
+              : prev.ARCHIVED,
         };
       });
 
       // Close modal & reset fields
       setProjectToDelete(null);
       setDeleteConfirmText("");
-      showToast("Research project deleted successfully", "success");
+      showToast(
+        wasArchived
+          ? "Project archived to preserve formal professional review records."
+          : "Research project deleted successfully",
+        "success"
+      );
     } catch (err: any) {
       console.error("Delete project error:", err);
       setDeleteError(err.message || "Failed to delete project. Please try again.");
@@ -967,9 +979,10 @@ export default function ResearchProjectsManager() {
                   </ul>
                 </div>
 
-                {/* Stronger Warning for Under Review / Completed */}
+                {/* Stronger Warning for Under Review / Revision Required / Completed */}
                 {(projectToDelete.status === "UNDER_REVIEW" ||
                   projectToDelete.status === "READY_FOR_REVIEW" ||
+                  projectToDelete.status === "REVISION_REQUIRED" ||
                   projectToDelete.status === "COMPLETED") && (
                   <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 font-medium text-amber-900">
@@ -977,7 +990,7 @@ export default function ResearchProjectsManager() {
                       <span>Formal Review &amp; Dossier Records</span>
                     </div>
                     <p className="text-[11px] text-amber-800 leading-relaxed">
-                      This project has already entered professional review. Deleting it will also remove its associated formal review records.
+                      This project has formal professional review records. To preserve scientific provenance, reviewer decisions, and audit history, confirming will archive the project rather than permanently destroying its review records.
                     </p>
                   </div>
                 )}

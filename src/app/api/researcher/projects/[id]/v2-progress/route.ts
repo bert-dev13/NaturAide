@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { calculateV2ProjectProgress } from "@/lib/v2-progress-service";
+import { authorizeProjectAccess } from "@/lib/research-project-access";
 import pool from "@/lib/db";
 
 export async function GET(
@@ -19,17 +20,24 @@ export async function GET(
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: true });
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
+
     const progress = await calculateV2ProjectProgress(projectId);
 
-    // Also update project.progressPercent in DB if it changed
-    await pool.query(
-      "UPDATE research_projects SET progressPercent = ? WHERE id = ?",
-      [progress.overallProgressPercent, projectId]
-    );
+    // Only the owning Researcher may persist progressPercent; assigned Reviewers read without mutating
+    if (session.role === "RESEARCHER") {
+      await pool.query(
+        "UPDATE research_projects SET progressPercent = ? WHERE id = ? AND researcherId = ?",
+        [progress.overallProgressPercent, projectId, session.id]
+      );
+    }
 
     return NextResponse.json({ success: true, progress });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in v2 progress route:", error);
-    return NextResponse.json({ error: error.message || "Failed to calculate progress" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to calculate progress" }, { status: 500 });
   }
 }

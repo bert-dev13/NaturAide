@@ -30,7 +30,7 @@ export async function GET(
              COALESCE(p.local_image_path, p.imageUrl) as plantImageUrl
       FROM research_projects rp
       LEFT JOIN plants p ON rp.plantId = p.id
-      WHERE rp.id = ? AND (rp.researcherId = ? OR rp.status = 'COMPLETED')
+      WHERE rp.id = ? AND rp.researcherId = ?
       LIMIT 1
       `,
       [projectId, session.id]
@@ -58,10 +58,10 @@ export async function GET(
     // 3. Stage 2: In-Silico & Compounds
     const [compoundRows]: any = await pool.query(
       `
-      SELECT rc.*, isr.molecularWeight, isr.logP, isr.hbd, isr.hba, isr.tpsa,
-             isr.lipinskiViolations, isr.veberViolations, isr.syntheticAccessibility
+      SELECT rc.*, isr.predictionType, isr.dataSource, isr.engineStatus,
+             isr.resultSummary, isr.detailedMetrics, isr.resultProvenance
       FROM research_compounds rc
-      LEFT JOIN in_silico_results isr ON isr.compoundId = rc.id
+      LEFT JOIN insilico_results isr ON isr.compoundId = rc.id AND isr.projectId = rc.projectId
       WHERE rc.projectId = ?
       ORDER BY rc.id ASC
       `,
@@ -75,7 +75,7 @@ export async function GET(
     );
     const [dockingRuns]: any = await pool.query(
       `
-      SELECT dr.*, rc.name as compoundName, dt.targetName, dt.pdbId
+      SELECT dr.*, COALESCE(rc.compoundName, dr.ligandName) as compoundName, dt.targetName, dt.pdbId
       FROM docking_runs dr
       LEFT JOIN research_compounds rc ON dr.compoundId = rc.id
       LEFT JOIN docking_targets dt ON dr.targetId = dt.id
@@ -102,7 +102,7 @@ export async function GET(
     }
 
     const [safetyRows]: any = await pool.query(
-      `SELECT * FROM research_safeties WHERE projectId = ? LIMIT 1`,
+      `SELECT * FROM research_safety_assessments WHERE projectId = ? ORDER BY id DESC LIMIT 1`,
       [projectId]
     );
 
@@ -174,66 +174,19 @@ export async function GET(
       }
     }
 
-    // Assemble unified 6-stage dossier
-    const plantInfo = plantDataRows[0] || snapshot?.plantData || {
-      commonName: project.plantName,
-      scientificName: project.plantScientificName,
-      family: project.plantFamily,
-      partsStudied: "Leaves and aerial stems",
-      traditionalUses: "Traditional preparation for metabolic and systemic health",
-    };
-
-    const evidenceInfo = evidenceReviewRows[0] || snapshot?.evidenceReview || {
-      background: project.shortDescription || "Botanical literature and traditional knowledge review.",
-      objectives: project.researchObjective || "Evaluate therapeutic pathways and active constituents.",
-      initialQuestion: project.researchQuestion || "What bioactive constituents mediate efficacy?",
-    };
-
+    // Assemble unified 6-stage dossier using real database/snapshot records only (no fabricated scientific fallbacks)
+    const plantInfo = plantDataRows[0] || snapshot?.plantData || null;
+    const evidenceInfo = evidenceReviewRows[0] || snapshot?.evidenceReview || null;
     const literatureList =
       literatureRows.length > 0 ? literatureRows : snapshot?.literature || [];
-
     const compoundsList =
       compoundRows.length > 0 ? compoundRows : snapshot?.compounds || [];
-
     const dockingList =
       dockingRuns.length > 0 ? dockingRuns : snapshot?.docking || [];
-
-    const primaryTarget = targetRows[0] || {
-      targetName: "Cyclooxygenase-2 (COX-2)",
-      pdbId: "5KIR",
-      organism: "Homo sapiens",
-    };
-
-    const formulationInfo = currentFormulation || {
-      formulationName: `${project.plantName} Standardized Extract`,
-      formulationType: "Standardized Extract",
-      dosageFormType: "Oral Solution",
-      plantPartUsed: plantInfo.partsStudied || "Leaves",
-      extractionSolvent: "80% Aqueous Ethanol",
-      extractionMethod: "Cold Maceration + Rotary Evaporation",
-    };
-
-    const safetyInfo = safetyRows[0] || {
-      safetyAssessment:
-        snapshot?.safetyAssessment ||
-        "Preclinical safety profile evaluated across acute toxicity, contraindications, and drug interactions.",
-    };
-
-    const synthesisInfo = completionRows[0] || {
-      evidenceAlignment:
-        "Evidence from literature, in-silico screening, molecular docking, and formulation safety aligned across all 5 research dimensions.",
-      keyFindings: [
-        `High-affinity binding of primary constituents against ${primaryTarget.targetName}.`,
-        "Favorable drug-likeness profiles compliant with Lipinski and Veber criteria.",
-        "Demonstrated preclinical safety with documented therapeutic dosage windows.",
-      ],
-      scientificInterpretation:
-        "Computational simulations demonstrate favorable energetic complementarity with target catalytic pockets, corroborating empirical ethnobotanical reports.",
-      limitations:
-        "Computational scores approximate binding thermodynamics in-silico without cellular pharmacokinetics.",
-      finalConclusion:
-        `The multidisciplinary evidence supports the therapeutic potential of ${project.plantName} in the investigated pathways, fulfilling all Stage 1–5 benchmarks.`,
-    };
+    const primaryTarget = targetRows[0] || snapshot?.primaryTarget || null;
+    const formulationInfo = currentFormulation || snapshot?.formulation || null;
+    const safetyInfo = safetyRows[0] || snapshot?.safetyRecord || null;
+    const synthesisInfo = completionRows[0] || null;
 
     return NextResponse.json({
       success: true,

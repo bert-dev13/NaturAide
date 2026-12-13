@@ -4,6 +4,7 @@ import pool from "@/lib/db";
 import { callTogetherChat } from "@/lib/ai/together-provider";
 import { generateScientificRationale } from "@/lib/product-format-catalog";
 import { ensureV2ResearchSchema } from "@/lib/v2-research-schema";
+import { authorizeProjectAccess } from "@/lib/research-project-access";
 
 // GET /api/researcher/projects/[id]/product-selection
 export async function GET(
@@ -24,6 +25,11 @@ export async function GET(
 
     await ensureV2ResearchSchema();
 
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: true });
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
+
     const [rows]: any = await pool.query(
       "SELECT * FROM research_product_selections WHERE projectId = ? LIMIT 1",
       [projectId]
@@ -33,9 +39,9 @@ export async function GET(
       success: true,
       selection: rows[0] || null,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error fetching product selection:", error);
-    return NextResponse.json({ error: error.message || "Failed to fetch selection" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch product selection" }, { status: 500 });
   }
 }
 
@@ -57,6 +63,14 @@ export async function POST(
     }
 
     await ensureV2ResearchSchema();
+
+    const [owned]: any = await pool.query(
+      "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
+      [projectId, session.id]
+    );
+    if (!owned || owned.length === 0) {
+      return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
+    }
 
     const body = await req.json();
 
@@ -200,8 +214,8 @@ CRITICAL INSTRUCTIONS:
     );
 
     return NextResponse.json({ success: true, message: "Product selection saved successfully" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error saving product selection:", error);
-    return NextResponse.json({ error: error.message || "Failed to save product selection" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to save product selection" }, { status: 500 });
   }
 }

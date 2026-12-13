@@ -15,7 +15,7 @@ export async function POST(
   try {
     await ensureV2ResearchSchema();
     const session = await getSession();
-    if (!session || (session.role !== "RESEARCHER" && session.role !== "REVIEWER")) {
+    if (!session || session.role !== "RESEARCHER") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -25,7 +25,7 @@ export async function POST(
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
-    // 1. Fetch project baseline with plant common & scientific name joined
+    // 1. Fetch project baseline with plant common & scientific name joined (strict Researcher ownership)
     const [projectRows]: any = await pool.query(
       `
       SELECT rp.id, rp.title,
@@ -34,13 +34,13 @@ export async function POST(
              rp.researchObjective, rp.researchQuestion
       FROM research_projects rp
       LEFT JOIN plants p ON rp.plantId = p.id
-      WHERE rp.id = ?
+      WHERE rp.id = ? AND rp.researcherId = ?
       LIMIT 1
       `,
-      [projectId]
+      [projectId, session.id]
     );
     if (!projectRows || projectRows.length === 0) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+      return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
     }
     const project = projectRows[0];
 
@@ -95,10 +95,10 @@ export async function POST(
       success: true,
       ...result,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in materials recommendation API:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to generate materials recommendations" },
+      { error: "Failed to generate materials recommendations" },
       { status: 500 }
     );
   }
