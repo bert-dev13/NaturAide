@@ -347,7 +347,7 @@ export default function ProductsDirectoryView({
                 aria-label="Filter by medicinal plant"
                 value={selectedPlant}
                 onChange={(e) => setSelectedPlant(e.target.value)}
-                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
+                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2.5 sm:py-2 text-base sm:text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
                   selectedPlant !== "all"
                     ? "bg-emerald-50/70 border-emerald-400 text-emerald-950"
                     : "bg-[#f8faf8] hover:bg-white border-[#dde6df] text-[#1d3b2e]"
@@ -375,7 +375,7 @@ export default function ProductsDirectoryView({
                 aria-label="Filter by product classification"
                 value={selectedClassification}
                 onChange={(e) => setSelectedClassification(e.target.value)}
-                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
+                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2.5 sm:py-2 text-base sm:text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
                   selectedClassification !== "all"
                     ? "bg-teal-50/70 border-teal-400 text-teal-950"
                     : "bg-[#f8faf8] hover:bg-white border-[#dde6df] text-[#1d3b2e]"
@@ -403,7 +403,7 @@ export default function ProductsDirectoryView({
                 aria-label="Filter by brand"
                 value={selectedBrand}
                 onChange={(e) => setSelectedBrand(e.target.value)}
-                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
+                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2.5 sm:py-2 text-base sm:text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
                   selectedBrand !== "all"
                     ? "bg-amber-50/70 border-amber-400 text-amber-950"
                     : "bg-[#f8faf8] hover:bg-white border-[#dde6df] text-[#1d3b2e]"
@@ -431,7 +431,7 @@ export default function ProductsDirectoryView({
                 aria-label="Filter by verification status"
                 value={selectedVerification}
                 onChange={(e) => setSelectedVerification(e.target.value)}
-                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
+                className={`w-full appearance-none rounded-xl border pl-3 pr-8 py-2.5 sm:py-2 text-base sm:text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/25 cursor-pointer ${
                   selectedVerification !== "all"
                     ? "bg-emerald-50/70 border-emerald-400 text-emerald-950"
                     : "bg-[#f8faf8] hover:bg-white border-[#dde6df] text-[#1d3b2e]"

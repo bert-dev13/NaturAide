@@ -91,7 +91,7 @@ export default function PersonalInformationCard({
       <div className="p-4 sm:p-5">
         {!isEditing ? (
           /* View Mode */
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
             <div className="px-3.5 py-2.5 rounded-2xl bg-[#f8faf8] border border-[#edf2ee]">
               <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6f8f82]">
                 First Name
@@ -148,7 +148,7 @@ export default function PersonalInformationCard({
                   value={formFirstName}
                   onChange={(e) => setFormFirstName(e.target.value)}
                   placeholder="First name"
-                  className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                  className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#cde0d4] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
 
@@ -162,7 +162,7 @@ export default function PersonalInformationCard({
                   value={formLastName}
                   onChange={(e) => setFormLastName(e.target.value)}
                   placeholder="Last name"
-                  className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                  className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#cde0d4] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
             </div>
@@ -176,7 +176,7 @@ export default function PersonalInformationCard({
                 value={formPhone}
                 onChange={(e) => setFormPhone(e.target.value)}
                 placeholder="0917-123-4567"
-                className="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#cde0d4] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
               />
             </div>
 

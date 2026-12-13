@@ -88,7 +88,7 @@ export default function AccountSecurityCard({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Current password"
-                  className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                  className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#dde6df] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                 />
               </div>
 
@@ -103,7 +103,7 @@ export default function AccountSecurityCard({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Min. 6 characters"
-                    className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                    className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#dde6df] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                   />
                 </div>
 
@@ -117,7 +117,7 @@ export default function AccountSecurityCard({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm password"
-                    className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
+                    className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#dde6df] bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20]"
                   />
                 </div>
               </div>

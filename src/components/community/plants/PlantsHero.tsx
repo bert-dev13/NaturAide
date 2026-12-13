@@ -72,7 +72,7 @@ export default function PlantsHero({
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setTimeout(() => setIsFocused(false), 180)}
                 placeholder="Search plant, scientific name, or use..."
-                className="w-full bg-white text-[#0f2c20] placeholder-[#718a80] text-xs sm:text-sm pl-10 pr-9 py-2.5 sm:py-3 rounded-2xl shadow-[0_6px_20px_-6px_rgba(0,0,0,0.28)] border border-white/80 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 transition-all font-medium"
+                className="w-full bg-white text-[#0f2c20] placeholder-[#718a80] text-base sm:text-sm min-h-11 pl-10 pr-10 py-2.5 sm:py-3 rounded-2xl shadow-[0_6px_20px_-6px_rgba(0,0,0,0.28)] border border-white/80 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 transition-all font-medium"
               />
               {searchQuery && (
                 <button

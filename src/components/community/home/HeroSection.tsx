@@ -62,7 +62,7 @@ export default function HeroSection({ firstName }: HeroSectionProps) {
               type="text"
               name="q"
               placeholder="Search plants, products, or uses..."
-              className="w-full bg-white text-[#0f2c20] placeholder-[#718a80] text-xs sm:text-sm pl-10 pr-24 py-2.5 sm:py-3 rounded-2xl shadow-[0_6px_20px_-6px_rgba(0,0,0,0.28)] border border-white/80 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 transition-all font-medium"
+              className="w-full bg-white text-[#0f2c20] placeholder-[#718a80] text-base sm:text-sm min-h-11 pl-10 pr-24 py-2.5 sm:py-3 rounded-2xl shadow-[0_6px_20px_-6px_rgba(0,0,0,0.28)] border border-white/80 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 transition-all font-medium"
             />
             <motion.button
               whileHover={shouldReduceMotion ? {} : { scale: 1.02 }}

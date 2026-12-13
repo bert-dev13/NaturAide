@@ -103,20 +103,20 @@ export default function HerbalGuideClient({
         <button
           type="button"
           onClick={() => handleTabChange("plants")}
-          className={`w-full py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+          className={`w-full min-h-11 py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer ${
             activeTab === "plants"
               ? "bg-[#0f2c20] text-white"
               : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-[#f4f8f5]"
           }`}
         >
           <Leaf
-            className={`w-4 h-4 shrink-0 ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
               activeTab === "plants" ? "text-emerald-300" : "text-emerald-700"
             }`}
           />
-          <span>Medicinal Plants</span>
+          <span className="truncate">Medicinal Plants</span>
           <span
-            className={`text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
+            className={`text-[10px] font-bold tabular-nums px-1.5 sm:px-2 py-0.5 rounded-full shrink-0 ${
               activeTab === "plants"
                 ? "bg-white/15 text-emerald-100"
                 : "bg-[#edf2ee] text-[#4f675d]"
@@ -129,20 +129,20 @@ export default function HerbalGuideClient({
         <button
           type="button"
           onClick={() => handleTabChange("products")}
-          className={`w-full py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+          className={`w-full min-h-11 py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer ${
             activeTab === "products"
               ? "bg-[#0f2c20] text-white"
               : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-[#f4f8f5]"
           }`}
         >
           <Package
-            className={`w-4 h-4 shrink-0 ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
               activeTab === "products" ? "text-teal-300" : "text-teal-700"
             }`}
           />
-          <span>Herbal Products</span>
+          <span className="truncate">Herbal Products</span>
           <span
-            className={`text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
+            className={`text-[10px] font-bold tabular-nums px-1.5 sm:px-2 py-0.5 rounded-full shrink-0 ${
               activeTab === "products"
                 ? "bg-white/15 text-teal-100"
                 : "bg-[#edf2ee] text-[#4f675d]"

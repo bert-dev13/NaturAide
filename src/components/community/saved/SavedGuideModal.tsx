@@ -7,10 +7,8 @@ import {
   X,
   CheckCircle2,
   Circle,
-  Clock,
   ShieldAlert,
   Sparkles,
-  Info,
   ExternalLink,
   ChefHat,
   Utensils,
@@ -33,17 +31,18 @@ export default function SavedGuideModal({
   onClose,
 }: SavedGuideModalProps) {
   const shouldReduceMotion = useReducedMotion();
+  const [activeGuideId, setActiveGuideId] = useState<string | number | null>(guide?.id ?? null);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<number, boolean>>({});
   const [completedSteps, setCompletedSteps] = useState<Record<number, boolean>>({});
   const headingId = useId();
 
   // Reset checklist state whenever guide changes
-  useEffect(() => {
-    if (guide) {
-      setCheckedIngredients({});
-      setCompletedSteps({});
-    }
-  }, [guide?.id]);
+  const currentGuideId = guide?.id ?? null;
+  if (currentGuideId !== activeGuideId) {
+    setActiveGuideId(currentGuideId);
+    setCheckedIngredients({});
+    setCompletedSteps({});
+  }
 
   // Handle escape key
   useEffect(() => {
@@ -122,7 +121,7 @@ export default function SavedGuideModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 14 }}
             transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#dde6df] overflow-hidden my-auto max-h-[90vh] flex flex-col z-10"
+            className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#dde6df] overflow-hidden my-auto max-h-[90dvh] flex flex-col z-10"
           >
             {/* Modal Header */}
             <div className="relative bg-gradient-to-br from-[#fbf7ed] via-[#fffdf9] to-[#f2f8f4] p-5 sm:p-6 border-b border-[#e5ebe7] shrink-0">
@@ -131,7 +130,7 @@ export default function SavedGuideModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close recipe details"
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#2d4739] hover:text-[#0f2c20] border border-[#d6e0d9] flex items-center justify-center shadow-xs transition-all cursor-pointer active:scale-90"
+                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-[#2d4739] hover:text-[#0f2c20] border border-[#d6e0d9] flex items-center justify-center shadow-xs transition-all cursor-pointer active:scale-90"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -4,6 +4,8 @@ import pool from "@/lib/db";
 import { ensureV2ResearchSchema } from "@/lib/v2-research-schema";
 import { LAB_TEST_CATEGORIES } from "@/lib/laboratory-results-catalog";
 import { calculateV2ProjectProgress } from "@/lib/v2-progress-service";
+import { authorizeProjectAccess } from "@/lib/research-project-access";
+import { parsePositiveSafeInt } from "@/lib/reviewer-request-validation";
 
 async function refreshProjectProgress(projectId: number) {
   const progress = await calculateV2ProjectProgress(projectId);
@@ -16,60 +18,6 @@ async function refreshProjectProgress(projectId: number) {
     // Non-fatal if progress column update fails
   }
   return progress;
-}
-
-async function assertResearcherOwnsProject(projectId: number, researcherId: number) {
-  const [rows]: any = await pool.query(
-    "SELECT id FROM research_projects WHERE id = ? AND researcherId = ? LIMIT 1",
-    [projectId, researcherId]
-  );
-  return rows.length > 0;
-}
-
-async function assertReviewerCanAccessProject(projectId: number, reviewerId: number) {
-  const [proj]: any = await pool.query(
-    "SELECT id FROM research_projects WHERE id = ? LIMIT 1",
-    [projectId]
-  );
-  if (!proj.length) return false;
-
-  try {
-    const [assigned]: any = await pool.query(
-      `SELECT id FROM review_assignments
-       WHERE projectId = ? AND reviewerId = ?
-       LIMIT 1`,
-      [projectId, reviewerId]
-    );
-    if (assigned.length > 0) return true;
-  } catch {
-    // table may not exist
-  }
-
-  try {
-    const [coverage]: any = await pool.query(
-      `SELECT id FROM review_section_coverage
-       WHERE projectId = ? AND reviewerId = ?
-       LIMIT 1`,
-      [projectId, reviewerId]
-    );
-    if (coverage.length > 0) return true;
-  } catch {
-    // table may not exist
-  }
-
-  try {
-    const [specialty]: any = await pool.query(
-      `SELECT id FROM review_specialty_assignments
-       WHERE projectId = ? AND reviewerId = ?
-       LIMIT 1`,
-      [projectId, reviewerId]
-    );
-    if (specialty.length > 0) return true;
-  } catch {
-    // table may not exist
-  }
-
-  return false;
 }
 
 function isValidCategory(key: string) {
@@ -89,17 +37,14 @@ export async function GET(
     }
 
     const { id } = await params;
-    const projectId = parseInt(id, 10);
-    if (isNaN(projectId)) {
+    const projectId = parsePositiveSafeInt(id);
+    if (projectId === null) {
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
-    if (session.role === "RESEARCHER") {
-      const ok = await assertResearcherOwnsProject(projectId, session.id);
-      if (!ok) return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    } else {
-      const ok = await assertReviewerCanAccessProject(projectId, session.id);
-      if (!ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: true });
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const [rows]: any = await pool.query(
@@ -121,10 +66,10 @@ export async function GET(
         status: labCount > 0 ? "COMPLETED" : "NOT_STARTED",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("laboratory-results GET:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to load laboratory results" },
+      { error: "Failed to load laboratory results" },
       { status: 500 }
     );
   }
@@ -143,15 +88,26 @@ export async function POST(
     }
 
     const { id } = await params;
-    const projectId = parseInt(id, 10);
-    if (isNaN(projectId)) {
+    const projectId = parsePositiveSafeInt(id);
+    if (projectId === null) {
       return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
     }
 
-    const ok = await assertResearcherOwnsProject(projectId, session.id);
-    if (!ok) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: false });
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
 
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
     const {
       id: resultId = null,
       testCategory,
@@ -261,10 +217,10 @@ export async function POST(
       progress,
       laboratoryResults: progress.laboratoryResults,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("laboratory-results POST:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to save laboratory result" },
+      { error: "Failed to save laboratory result" },
       { status: 500 }
     );
   }
@@ -283,14 +239,16 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    const projectId = parseInt(id, 10);
-    const resultId = parseInt(new URL(req.url).searchParams.get("resultId") || "", 10);
-    if (isNaN(projectId) || isNaN(resultId)) {
+    const projectId = parsePositiveSafeInt(id);
+    const resultId = parsePositiveSafeInt(new URL(req.url).searchParams.get("resultId"));
+    if (projectId === null || resultId === null) {
       return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
     }
 
-    const ok = await assertResearcherOwnsProject(projectId, session.id);
-    if (!ok) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    const access = await authorizeProjectAccess(session, projectId, { allowAssignedReviewer: false });
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
 
     // Block delete if project already under final review / completed (align with submission rules)
     const [proj]: any = await pool.query(
@@ -325,10 +283,10 @@ export async function DELETE(
       progress,
       laboratoryResults: progress.laboratoryResults,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("laboratory-results DELETE:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete laboratory result" },
+      { error: "Failed to delete laboratory result" },
       { status: 500 }
     );
   }

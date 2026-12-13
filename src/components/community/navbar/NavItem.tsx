@@ -48,7 +48,7 @@ export default function NavItem({ item, isActive }: NavItemProps) {
       aria-current={isActive ? "page" : undefined}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col items-center justify-center min-w-[56px] sm:min-w-[64px] min-h-[48px] py-1 px-1 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 cursor-pointer select-none"
+      className="group relative flex flex-col items-center justify-center w-full min-w-0 min-h-[48px] py-1 px-0.5 sm:px-1 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 cursor-pointer select-none"
     >
       {/* Icon Area with Soft Pastel Circular Background */}
       <motion.div

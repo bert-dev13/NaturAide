@@ -422,10 +422,10 @@ function AskNaturAideContent() {
   const userMessagesCount = messages.filter((m) => m.sender === "USER").length;
 
   return (
-    <div className="flex flex-col min-h-screen relative bg-[#faf9f5] text-[#0f2c20]">
+    <div className="flex flex-col min-h-dvh relative bg-[#faf9f5] text-[#0f2c20] overflow-x-clip">
       {/* 1. App Header with Clear Chat action */}
-      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-[#dde6df]/80 px-4 py-2.5 transition-all">
-        <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-[#dde6df]/80 px-3.5 sm:px-6 py-2.5 transition-all">
+        <div className="w-full max-w-full sm:max-w-xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto flex items-center justify-between gap-2">
           <Link
             href="/community"
             className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full bg-[#faf7f2] hover:bg-emerald-50 active:scale-95 text-xs font-extrabold text-[#1e5c44] border border-[#dde6df] transition-all shadow-2xs"
@@ -450,7 +450,7 @@ function AskNaturAideContent() {
             disabled={messages.length === 0}
             title="Clear Chat"
             aria-label="Clear Chat"
-            className="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer shadow-2xs bg-[#faf7f2] border border-[#dde6df] text-[#52796f] hover:text-rose-700 hover:bg-rose-50 disabled:opacity-40"
+            className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer shadow-2xs bg-[#faf7f2] border border-[#dde6df] text-[#52796f] hover:text-rose-700 hover:bg-rose-50 disabled:opacity-40 shrink-0"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -458,7 +458,7 @@ function AskNaturAideContent() {
       </header>
 
       {/* 2. Main Chat Stream */}
-      <div className="flex-1 px-3.5 sm:px-6 pt-3 pb-64 space-y-4 max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl mx-auto w-full">
+      <div className="flex-1 px-3.5 sm:px-6 pt-3 pb-64 space-y-4 max-w-full sm:max-w-xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full">
         {/* Healthcare Educational Disclaimer Banner */}
         <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-white border border-[#dde6df] text-slate-800 text-xs shadow-2xs">
           <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
@@ -736,7 +736,7 @@ function AskNaturAideContent() {
 
       {/* 5. Fixed Message Composer docked above bottom bar */}
       <div className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-[7.25rem] left-0 right-0 z-40 flex justify-center pointer-events-none px-3 sm:px-6">
-        <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl pointer-events-auto">
+        <div className="w-full max-w-full sm:max-w-xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl pointer-events-auto">
           <div className="bg-[#faf9f5]/95 backdrop-blur-md border border-[#dde6df] shadow-[0_4px_24px_-2px_rgba(15,44,32,0.12)] rounded-2xl sm:rounded-3xl p-2 sm:p-2.5">
             <form
               onSubmit={(e) => {
@@ -755,13 +755,13 @@ function AskNaturAideContent() {
                     : "Ask about a plant or herbal product..."
                 }
                 disabled={isSending}
-                className="flex-1 min-w-0 bg-white text-[#0f2c20] placeholder-[#6b7c76] text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border border-[#dde6df] shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-400/40 transition-all font-medium"
+                className="flex-1 min-w-0 bg-white text-[#0f2c20] placeholder-[#6b7c76] text-base sm:text-sm min-h-11 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border border-[#dde6df] shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-400/40 transition-all font-medium"
               />
               <button
                 type="submit"
                 disabled={!inputMessage.trim() || isSending}
                 aria-label="Send question"
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#0f2c20] hover:bg-[#1e5c44] disabled:opacity-40 text-white flex items-center justify-center shrink-0 active:scale-95 transition-all shadow-xs cursor-pointer"
+                className="w-11 h-11 rounded-xl sm:rounded-2xl bg-[#0f2c20] hover:bg-[#1e5c44] disabled:opacity-40 text-white flex items-center justify-center shrink-0 active:scale-95 transition-all shadow-xs cursor-pointer"
               >
                 {isSending ? (
                   <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
@@ -825,7 +825,7 @@ export default function AskNaturAidePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#faf7f2]">
+        <div className="flex min-h-dvh items-center justify-center bg-[#faf7f2]">
           <Loader2 className="w-8 h-8 animate-spin text-emerald-700" />
         </div>
       }

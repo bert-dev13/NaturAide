@@ -35,11 +35,11 @@ export default function CommunityLayoutShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f4f1] flex justify-center text-[#131b17] font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950">
-      {/* Mobile-App Canvas Container: 375px-430px on mobile, expanding gracefully on tablet/desktop */}
-      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl min-h-screen bg-[#faf9f5] flex flex-col relative sm:border-x border-[#e2eae4] shadow-sm">
+    <div className="min-h-dvh overflow-x-clip bg-[#f0f4f1] flex justify-center text-[#131b17] font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950">
+      {/* Responsive Community App Shell: full-width on mobile, expanding gracefully on tablet/laptop/desktop */}
+      <div className="w-full max-w-full sm:max-w-xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl min-h-dvh bg-[#faf9f5] flex flex-col relative sm:border-x border-[#e2eae4] shadow-sm">
         {/* Main Application Content Area */}
-        <div className="flex-1 flex flex-col pb-28">
+        <div className="flex-1 flex flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:pb-28">
           <CommunityPageTransition>{children}</CommunityPageTransition>
         </div>
 

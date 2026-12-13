@@ -68,7 +68,7 @@ export default function SavedFilters({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search saved plants, products, or guides..."
-          className="w-full bg-[#f8faf8] focus:bg-white text-[#0f2c20] placeholder-[#718a80] text-xs sm:text-sm pl-10 pr-9 py-2.5 rounded-xl border border-[#e1eae4] focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 transition-colors font-medium"
+          className="w-full bg-[#f8faf8] focus:bg-white text-[#0f2c20] placeholder-[#718a80] text-base sm:text-sm min-h-11 pl-10 pr-10 py-2.5 rounded-xl border border-[#e1eae4] focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 transition-colors font-medium"
         />
         {searchQuery && (
           <button
@@ -82,8 +82,8 @@ export default function SavedFilters({
         )}
       </div>
 
-      {/* Single-Row 4-Tab Segmented Bar */}
-      <div className="grid grid-cols-4 gap-1 p-1 bg-[#f4f8f5] rounded-xl border border-[#e6eee8]">
+      {/* Responsive Segmented Filter Bar (2x2 on narrow mobile, 4-across on sm+) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-[#f4f8f5] rounded-xl border border-[#e6eee8]">
         {categories.map((cat) => {
           const isSelected = selectedCategory === cat.id;
 
@@ -93,7 +93,7 @@ export default function SavedFilters({
               type="button"
               onClick={() => onSelectCategory(cat.id)}
               aria-pressed={isSelected}
-              className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
+              className={`min-h-10 py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
                 isSelected
                   ? "bg-[#0f2c20] text-white"
                   : "text-[#4f675d] hover:text-[#0f2c20] hover:bg-white/70"

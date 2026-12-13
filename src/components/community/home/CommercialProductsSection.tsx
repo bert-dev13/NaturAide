@@ -85,17 +85,17 @@ export default function CommercialProductsSection({
                 type="button"
                 onClick={handlePrev}
                 aria-label="Previous products"
-                className="w-7 h-7 rounded-lg border border-[#e1eae4] bg-white hover:bg-[#f4f8f5] text-[#0f2c20] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border border-[#e1eae4] bg-white hover:bg-[#f4f8f5] text-[#0f2c20] flex items-center justify-center transition-colors cursor-pointer"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={handleNext}
                 aria-label="Next products"
-                className="w-7 h-7 rounded-lg border border-[#e1eae4] bg-white hover:bg-[#f4f8f5] text-[#0f2c20] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border border-[#e1eae4] bg-white hover:bg-[#f4f8f5] text-[#0f2c20] flex items-center justify-center transition-colors cursor-pointer"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -105,7 +105,7 @@ export default function CommercialProductsSection({
       {/* Exact-Width 3-Column Grid */}
       <div className="p-4 sm:p-5">
         {visibleProducts.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {visibleProducts.map((product) => (
               <Link
                 key={product.id}

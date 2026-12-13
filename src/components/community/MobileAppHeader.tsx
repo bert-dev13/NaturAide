@@ -149,7 +149,7 @@ export default function MobileAppHeader({
           : "h-[64px] sm:h-[68px] border-emerald-900/50 shadow-none"
       }`}
     >
-      <div className="h-full w-full max-w-4xl mx-auto px-3.5 sm:px-6 flex items-center justify-between gap-3">
+      <div className="h-full w-full max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
         {/* ================================================================= */}
         {/* LEFT AREA: BACK BUTTON OR BRAND IDENTITY                          */}
         {/* ================================================================= */}
@@ -320,7 +320,7 @@ export default function MobileAppHeader({
                           : { opacity: 0, scale: 0.95, y: -6 }
                       }
                       transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="absolute right-0 top-12 w-56 bg-white/98 backdrop-blur-xl border border-[#dde6df] rounded-2xl shadow-[0_12px_32px_-4px_rgba(15,44,32,0.14)] z-50 overflow-hidden"
+                      className="absolute right-0 top-12 w-56 max-w-[calc(100vw-1.5rem)] bg-white/98 backdrop-blur-xl border border-[#dde6df] rounded-2xl shadow-[0_12px_32px_-4px_rgba(15,44,32,0.14)] z-50 overflow-hidden"
                     >
                       {/* Header User Preview */}
                       <div className="p-3 bg-gradient-to-br from-[#f2f8f4] to-[#f9faf7] border-b border-[#e5ebe7] flex items-center gap-2.5">

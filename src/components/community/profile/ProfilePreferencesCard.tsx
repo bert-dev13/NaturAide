@@ -160,7 +160,7 @@ function PreferencesForm({
             value={interests}
             onChange={(e) => setInterests(e.target.value)}
             placeholder="Add topics (e.g. Cough relief, sleep)"
-            className="w-full px-3 py-2 rounded-xl border border-[#dde6df] bg-[#f8faf8] focus:bg-white text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20] transition-colors"
+            className="w-full px-3 py-2.5 sm:py-2 min-h-11 sm:min-h-0 rounded-xl border border-[#dde6df] bg-[#f8faf8] focus:bg-white text-base sm:text-sm outline-none focus:ring-2 focus:ring-emerald-400/50 font-medium text-[#0f2c20] transition-colors"
           />
 
           {/* Interactive Toggle Chips */}
