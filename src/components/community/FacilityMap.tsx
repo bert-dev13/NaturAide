@@ -8,7 +8,7 @@ export interface FacilityMarkerData {
   id: string;
   name: string;
   type: string;
-  distanceText: string;
+  distanceText: string | null;
   latitude: number;
   longitude: number;
   address: string;
@@ -21,7 +21,17 @@ interface FacilityMapProps {
   facilities: FacilityMarkerData[];
   selectedFacilityId: string | null;
   onSelectFacility: (facility: FacilityMarkerData) => void;
+  onGetDirections: (facility: FacilityMarkerData) => void;
   centerCoordinates: { lat: number; lng: number };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export default function FacilityMap({
@@ -29,20 +39,28 @@ export default function FacilityMap({
   facilities,
   selectedFacilityId,
   onSelectFacility,
+  onGetDirections,
   centerCoordinates,
 }: FacilityMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [id: string]: L.Marker }>({});
   const userMarkerRef = useRef<L.Marker | null>(null);
+  const onSelectRef = useRef(onSelectFacility);
+  const onDirectionsRef = useRef(onGetDirections);
+  const initialCenterRef = useRef(centerCoordinates);
 
-  // Initialize Map
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-    if (mapInstanceRef.current) return;
+    onSelectRef.current = onSelectFacility;
+    onDirectionsRef.current = onGetDirections;
+  }, [onSelectFacility, onGetDirections]);
 
-    const initialLat = centerCoordinates.lat || 14.5995;
-    const initialLng = centerCoordinates.lng || 120.9842;
+  // Initialize Leaflet Map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapInstanceRef.current) return;
+
+    const initialLat = initialCenterRef.current.lat || 14.5995;
+    const initialLng = initialCenterRef.current.lng || 120.9842;
 
     const map = L.map(mapContainerRef.current, {
       center: [initialLat, initialLng],
@@ -72,9 +90,9 @@ export default function FacilityMap({
     mapInstanceRef.current.setView([centerCoordinates.lat, centerCoordinates.lng], 14, {
       animate: true,
     });
-  }, [centerCoordinates.lat, centerCoordinates.lng]);
+  }, [centerCoordinates]);
 
-  // Update User Location Marker
+  // Update User GPS Location Marker
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -88,15 +106,13 @@ export default function FacilityMap({
       const userIcon = L.divIcon({
         className: "natureaide-user-marker",
         html: `
-          <div style="position: relative; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;">
-            <div style="position: absolute; width: 34px; height: 34px; border-radius: 50%; background-color: rgba(37, 99, 235, 0.25); animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-            <div style="width: 22px; height: 22px; border-radius: 50%; background-color: #1d4ed8; border: 3px solid #ffffff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2); display: flex; align-items: center; justify-content: center; color: white; font-size: 11px; font-weight: bold;">
-              📍
-            </div>
+          <div style="position: relative; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+            <div style="position: absolute; width: 32px; height: 32px; border-radius: 50%; background-color: rgba(37, 99, 235, 0.24); animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+            <div style="width: 18px; height: 18px; border-radius: 50%; background-color: #2563eb; border: 3px solid #ffffff; box-shadow: 0 3px 8px rgba(37, 99, 235, 0.45);"></div>
           </div>
         `,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
       });
 
       const marker = L.marker([userLocation.lat, userLocation.lng], {
@@ -105,9 +121,9 @@ export default function FacilityMap({
       }).addTo(map);
 
       marker.bindPopup(`
-        <div style="font-family: inherit; font-size: 12px; padding: 2px;">
-          <strong style="color: #1d4ed8;">📍 Your Current Location</strong>
-          <p style="margin: 2px 0 0 0; color: #64748b; font-size: 10px;">Detected via browser GPS</p>
+        <div style="font-family: inherit; font-size: 12px; padding: 2px 4px;">
+          <strong style="color: #1d4ed8; display: block;">Your Current Location</strong>
+          <span style="color: #64748b; font-size: 10px;">Detected via browser GPS</span>
         </div>
       `);
 
@@ -115,12 +131,11 @@ export default function FacilityMap({
     }
   }, [userLocation]);
 
-  // Update Facility Markers
+  // Update Facility Markers & Interactive Popups
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    // Remove existing markers
     Object.values(markersRef.current).forEach((m) => m.remove());
     markersRef.current = {};
 
@@ -131,26 +146,31 @@ export default function FacilityMap({
       const isHealthCenter = facility.type === "Rural Health Unit / Health Center";
 
       const bgColor = isHospital ? "#0f766e" : isHealthCenter ? "#047857" : "#0284c7";
-      const iconEmoji = isHospital ? "🏥" : isHealthCenter ? "🩺" : "⚕️";
-      const scale = isSelected ? "1.25" : "1";
-      const border = isSelected ? "3px solid #f59e0b" : "2px solid #ffffff";
+      const glyph = isHospital ? "H" : isHealthCenter ? "+" : "C";
+      const scale = isSelected ? "1.18" : "1";
+      const border = isSelected ? "2.5px solid #f59e0b" : "2px solid #ffffff";
       const shadow = isSelected
-        ? "0 0 0 4px rgba(245, 158, 11, 0.35), 0 8px 12px rgba(0,0,0,0.25)"
-        : "0 3px 6px rgba(0,0,0,0.2)";
+        ? "0 0 0 4px rgba(245, 158, 11, 0.35), 0 8px 14px rgba(0,0,0,0.25)"
+        : "0 3px 8px rgba(15, 44, 32, 0.28)";
+
+      const safeName = escapeHtml(facility.name);
+      const safeType = escapeHtml(facility.type);
+      const safeDistance = facility.distanceText ? escapeHtml(facility.distanceText) : null;
+      const safeAddress = escapeHtml(facility.address);
 
       const markerIcon = L.divIcon({
         className: `facility-pin-${facility.id}`,
         html: `
-          <div style="transform: scale(${scale}); transform-origin: bottom center; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer;">
-            <div style="background-color: ${bgColor}; border: ${border}; box-shadow: ${shadow}; border-radius: 12px; padding: 4px 6px; display: flex; align-items: center; gap: 3px; color: white;">
-              <span style="font-size: 13px;">${iconEmoji}</span>
-              <span style="font-size: 10px; font-weight: 800; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis;">${facility.name}</span>
+          <div style="transform: scale(${scale}); transform-origin: bottom center; transition: transform 0.2s ease; cursor: pointer;">
+            <div style="background-color: ${bgColor}; border: ${border}; box-shadow: ${shadow}; border-radius: 9999px; padding: 3px 8px 3px 4px; display: inline-flex; align-items: center; gap: 5px; color: white;">
+              <span style="width: 18px; height: 18px; border-radius: 9999px; background: rgba(255,255,255,0.22); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">${glyph}</span>
+              <span style="font-size: 10px; font-weight: 800; white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis;">${safeName}</span>
             </div>
-            <div style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 6px solid ${isSelected ? "#f59e0b" : bgColor}; margin: -1px auto 0 auto;"></div>
+            <div style="width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid ${isSelected ? "#f59e0b" : bgColor}; margin: -1px auto 0 auto;"></div>
           </div>
         `,
-        iconSize: [120, 36],
-        iconAnchor: [60, 36],
+        iconSize: [130, 34],
+        iconAnchor: [65, 34],
       });
 
       const marker = L.marker([facility.latitude, facility.longitude], {
@@ -159,36 +179,70 @@ export default function FacilityMap({
       }).addTo(map);
 
       marker.on("click", () => {
-        onSelectFacility(facility);
+        onSelectRef.current(facility);
       });
 
-      marker.bindPopup(`
-        <div style="font-family: inherit; font-size: 12px; min-width: 160px;">
-          <span style="display: inline-block; background-color: #f1f5f9; color: #0f172a; padding: 2px 6px; border-radius: 9999px; font-size: 9px; font-weight: 700; margin-bottom: 4px;">${facility.type}</span>
-          <strong style="display: block; font-size: 12px; color: #0f2c20; line-height: 1.2;">${facility.name}</strong>
-          <p style="margin: 4px 0 0 0; color: #059669; font-weight: 700; font-size: 11px;">📍 ${facility.distanceText}</p>
-          <p style="margin: 2px 0 0 0; color: #64748b; font-size: 10px; line-height: 1.2;">${facility.address}</p>
-        </div>
-      `);
+      const popupBtnId = `facility-popup-dir-${facility.id}`;
+      marker.bindPopup(
+        `
+          <div style="font-family: inherit; font-size: 12px; min-width: 185px; max-width: 230px; padding: 2px;">
+            <span style="display: inline-block; background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 1px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 700; margin-bottom: 5px;">${safeType}</span>
+            <strong style="display: block; font-size: 12.5px; color: #0f2c20; line-height: 1.3;">${safeName}</strong>
+            ${safeDistance ? `<p style="margin: 4px 0 0 0; color: #047857; font-weight: 800; font-size: 11px;">${safeDistance}</p>` : ""}
+            <p style="margin: 3px 0 8px 0; color: #52796f; font-size: 10.5px; line-height: 1.35;">${safeAddress}</p>
+            <button
+              id="${popupBtnId}"
+              type="button"
+              style="width: 100%; padding: 6px 10px; border-radius: 9999px; background: #0f3828; color: #ffffff; border: none; font-size: 11px; font-weight: 700; cursor: pointer;"
+            >
+              Get Directions (GPS)
+            </button>
+          </div>
+        `,
+        { closeButton: true }
+      );
+
+      marker.on("popupopen", () => {
+        const btn = document.getElementById(popupBtnId);
+        if (btn) {
+          btn.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onDirectionsRef.current(facility);
+          };
+        }
+      });
 
       markersRef.current[facility.id] = marker;
     });
-  }, [facilities, selectedFacilityId]);
 
-  // When selectedFacilityId changes, open popup & pan smoothly
+    // Fit map smoothly around user GPS position and nearest facilities when none is specifically selected
+    if (userLocation && facilities.length > 0 && !selectedFacilityId) {
+      const points: L.LatLngExpression[] = [
+        [userLocation.lat, userLocation.lng],
+        ...facilities.slice(0, 6).map((f): L.LatLngExpression => [f.latitude, f.longitude]),
+      ];
+      const bounds = L.latLngBounds(points);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: true });
+      }
+    }
+  }, [facilities, selectedFacilityId, userLocation]);
+
+  // Center & open popup when selectedFacilityId changes (e.g., View on Map)
   useEffect(() => {
     if (!selectedFacilityId || !mapInstanceRef.current) return;
     const marker = markersRef.current[selectedFacilityId];
     if (marker) {
       const latLng = marker.getLatLng();
-      mapInstanceRef.current.panTo(latLng, { animate: true, duration: 0.6 });
+      mapInstanceRef.current.panTo(latLng, { animate: true, duration: 0.55 });
       marker.openPopup();
     }
   }, [selectedFacilityId]);
 
   return (
-    <div className="relative w-full h-full min-h-[320px] rounded-3xl overflow-hidden border border-[#dde6df] shadow-inner">
-      <div ref={mapContainerRef} className="w-full h-full min-h-[320px]" />
+    <div className="relative w-full h-full rounded-2xl overflow-hidden border border-[#dce6df]">
+      <div ref={mapContainerRef} className="w-full h-full" />
     </div>
   );
 }

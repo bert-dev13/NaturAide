@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { ensureDatabaseReady } from "@/lib/db-init";
-import { COOKIE_NAME, createSessionToken } from "@/lib/auth";
 import { isValidEmail, normalizeEmail, validateCommunityRegistration } from "@/lib/community-registration";
-
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 type FailureKind =
   | "validation"
@@ -97,7 +95,7 @@ export async function GET(request: Request) {
 
     const normalizedEmail = normalizeEmail(emailParam);
     await ensureDatabaseReady();
-    const [existing]: any = await pool.query(
+    const [existing] = await pool.query<RowDataPacket[]>(
       "SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1",
       [normalizedEmail]
     );
@@ -168,7 +166,7 @@ export async function POST(request: Request) {
     connection = await pool.getConnection();
     await connection.beginTransaction();
 
-    const [existing]: any = await connection.query(
+    const [existing] = await connection.query<RowDataPacket[]>(
       "SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1",
       [email]
     );
@@ -188,7 +186,7 @@ export async function POST(request: Request) {
     }
 
     // Community registration never accepts a client-supplied role.
-    const [insertResult]: any = await connection.query(
+    const [insertResult] = await connection.query<ResultSetHeader>(
       `INSERT INTO users (email, password, role, name, createdAt, updatedAt)
        VALUES (?, ?, 'COMMUNITY', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
       [email, hashedPassword, name]
@@ -204,50 +202,26 @@ export async function POST(request: Request) {
 
     await connection.commit();
 
-    const token = await createSessionToken({
-      id: userId,
-      email,
-      role: "COMMUNITY",
-      name,
-      screeningResult: "NONE",
-    });
-
-    const response = NextResponse.json({
-      success: true,
-      message: "Community account created.",
-      user: {
-        id: userId,
-        email,
-        role: "COMMUNITY",
-        name,
-        firstName,
-        lastName,
-        screeningStatus: "NONE",
+    // Do not create an authenticated session or set cookies during registration.
+    // Newly registered Community users must sign in manually on /login before
+    // accessing protected routes or the health screening workflow.
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Account created successfully! Please sign in to continue.",
+        user: {
+          id: userId,
+          email,
+          role: "COMMUNITY",
+          name,
+          firstName,
+          lastName,
+          screeningStatus: "NONE",
+        },
+        redirectUrl: "/login?registered=1",
       },
-      redirectUrl: "/community/screening",
-    });
-
-    response.cookies.set({
-      name: COOKIE_NAME,
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_MAX_AGE,
-    });
-
-    response.cookies.set({
-      name: "natureaide_screening",
-      value: "NONE",
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_MAX_AGE,
-    });
-
-    return response;
+      { status: 201 }
+    );
   } catch (error) {
     if (connection) {
       try {

@@ -208,7 +208,7 @@ export default function RegistrationLegalModal({ notice, onClose }: Registration
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className="relative flex w-full max-w-xl max-h-[85vh] flex-col overflow-hidden rounded-3xl border border-[#dce6df] bg-[#fdfcf9] text-[#143d2b] shadow-2xl shadow-[#0f2c20]/25 outline-none"
+        className="relative flex w-full max-w-xl max-h-[85dvh] flex-col overflow-hidden rounded-3xl border border-[#dce6df] bg-[#fdfcf9] text-[#143d2b] shadow-2xl shadow-[#0f2c20]/25 outline-none"
       >
         <header className="flex items-start justify-between gap-4 border-b border-[#e2ebe4] bg-[#faf8f4] px-5 py-4 sm:px-6">
           <div>

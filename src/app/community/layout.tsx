@@ -1,11 +1,10 @@
 import React from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import BottomNavigation from "@/components/community/BottomNavigation";
-import CommunityPageTransition from "@/components/community/CommunityPageTransition";
+import CommunityLayoutShell from "@/components/community/CommunityLayoutShell";
 
 export const instant = false;
-
 
 export default async function CommunityLayout({
   children,
@@ -24,20 +23,14 @@ export default async function CommunityLayout({
     redirect("/login");
   }
 
-  return (
-    <div className="min-h-screen bg-[#f0f4f1] flex justify-center text-[#131b17] font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950">
-      {/* Mobile-App Canvas Container: 375px-430px on mobile, expanding gracefully on tablet/desktop */}
-      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl min-h-screen bg-[#faf9f5] flex flex-col relative sm:border-x border-[#e2eae4] shadow-sm">
-        {/* Main Application Content Area */}
-        <div className="flex-1 flex flex-col pb-28">
-          <CommunityPageTransition>
-            {children}
-          </CommunityPageTransition>
-        </div>
+  const cookieStore = await cookies();
+  const cookieScreening = cookieStore.get("natureaide_screening")?.value;
+  const rawScreening = cookieScreening || session.screeningResult || "NONE";
+  const isEligibleForDashboard = rawScreening === "ELIGIBLE_TO_CONTINUE";
 
-        {/* Fixed Mobile Bottom Navigation */}
-        <BottomNavigation />
-      </div>
-    </div>
+  return (
+    <CommunityLayoutShell isEligibleForDashboard={isEligibleForDashboard}>
+      {children}
+    </CommunityLayoutShell>
   );
 }

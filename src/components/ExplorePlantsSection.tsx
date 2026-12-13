@@ -1,17 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Sprout, 
   ArrowRight, 
   X, 
-  ShieldCheck, 
-  Heart, 
   BookOpen,
   Sparkles,
-  Info,
-  CheckCircle2,
   AlertCircle
 } from "lucide-react";
 import { COMMUNITY_PLANTS, SimplePlant } from "@/data/plantData";
@@ -79,18 +75,27 @@ function BotanicalMotif({ id, className = "w-6 h-6" }: { id: string; className?:
 export function ExplorePlantsSection() {
   const [selectedPlant, setSelectedPlant] = useState<SimplePlant | null>(null);
 
+  useEffect(() => {
+    if (!selectedPlant) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedPlant(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedPlant]);
+
   return (
     <section 
       id="plants" 
-      className="py-24 sm:py-32 bg-white relative overflow-hidden"
+      className="scroll-mt-20 py-16 sm:py-24 lg:py-28 bg-white relative overflow-hidden"
     >
       {/* Background Ambient Glow & Light Organic Elements */}
-      <div className="absolute top-12 left-1/3 w-[600px] h-[300px] bg-gradient-to-r from-emerald-500/5 via-teal-500/5 to-transparent rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[300px] bg-gradient-to-r from-emerald-500/5 via-teal-500/5 to-transparent rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 lg:mb-20">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -109,7 +114,7 @@ export function ExplorePlantsSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-3xl sm:text-4xl lg:text-5xl font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
+            className="text-[clamp(1.75rem,4.5vw,3rem)] font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
           >
             Discover Medicinal Plants
           </motion.h2>
@@ -126,17 +131,25 @@ export function ExplorePlantsSection() {
         </div>
 
         {/* 6 Varied Botanical Plant Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 mb-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7 mb-12 sm:mb-14">
           {COMMUNITY_PLANTS.map((plant, idx) => (
             <motion.div
               key={plant.id}
+              role="button"
+              tabIndex={0}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.45, delay: idx * 0.08 }}
               whileHover={{ y: -6 }}
               onClick={() => setSelectedPlant(plant)}
-              className="bg-[#faf8f5] rounded-3xl p-6 sm:p-7 border border-[#e2ebe4] hover:border-[#16a34a]/40 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedPlant(plant);
+                }
+              }}
+              className="bg-[#faf8f5] rounded-3xl p-5 sm:p-6 lg:p-7 border border-[#e2ebe4] hover:border-[#16a34a]/40 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between group relative overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16a34a]"
             >
               {/* Subtle Botanical Watermark in Card Background */}
               <div className="absolute -bottom-6 -right-6 w-32 h-32 opacity-10 group-hover:opacity-20 transition-opacity duration-300 pointer-events-none">
@@ -145,7 +158,7 @@ export function ExplorePlantsSection() {
 
               <div className="relative z-10">
                 {/* Top Category & Review Badge */}
-                <div className="flex items-center justify-between mb-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-5">
                   <span className="text-xs font-semibold text-[#78a386] tracking-wide">
                     {plant.category}
                   </span>
@@ -155,7 +168,7 @@ export function ExplorePlantsSection() {
                 </div>
 
                 {/* Botanical Artwork Motif Container */}
-                <div className={`w-14 h-14 rounded-2xl bg-white border border-[#e2ebe4] flex items-center justify-center shadow-xs mb-5 group-hover:scale-105 transition-transform duration-300`}>
+                <div className="w-14 h-14 rounded-2xl bg-white border border-[#e2ebe4] flex items-center justify-center shadow-xs mb-4 sm:mb-5 group-hover:scale-105 transition-transform duration-300">
                   <BotanicalMotif id={plant.id} className="w-8 h-8" />
                 </div>
 
@@ -167,8 +180,8 @@ export function ExplorePlantsSection() {
                   {plant.scientificName}
                 </p>
 
-                {/* Very Short Clear Description */}
-                <p className="text-xs sm:text-sm text-[#4a5a50] leading-relaxed font-normal mb-5 line-clamp-3">
+                {/* Clear Description */}
+                <p className="text-xs sm:text-sm text-[#4a5a50] leading-relaxed font-normal mb-5">
                   {plant.simpleUse}
                 </p>
               </div>
@@ -205,25 +218,33 @@ export function ExplorePlantsSection() {
       {/* Comprehensive, Clean Community-Friendly Plant Modal */}
       <AnimatePresence>
         {selectedPlant && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plant-modal-title"
+            onClick={() => setSelectedPlant(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm"
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 16 }}
               transition={{ duration: 0.25 }}
-              className="bg-white rounded-3xl border border-[#e2ebe4] shadow-2xl max-w-lg w-full p-6 sm:p-8 relative max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border border-[#e2ebe4] shadow-2xl max-w-lg w-full p-5 sm:p-7 relative max-h-[90dvh] overflow-y-auto"
             >
               {/* Close Button */}
               <button
+                type="button"
                 onClick={() => setSelectedPlant(null)}
-                className="absolute top-5 right-5 p-2 rounded-full hover:bg-[#f1f5f2] text-[#4a5a50] transition-colors cursor-pointer"
+                className="absolute top-4 right-4 sm:top-5 sm:right-5 p-2 rounded-full hover:bg-[#f1f5f2] text-[#4a5a50] transition-colors cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
 
               {/* Plant Identity Header */}
-              <div className="flex items-center gap-2.5 mb-2">
+              <div className="flex flex-wrap items-center gap-2 pr-10 mb-2">
                 <span className={`text-xs font-bold px-3 py-1 rounded-full border ${selectedPlant.badgeColor}`}>
                   {selectedPlant.badge}
                 </span>
@@ -231,11 +252,11 @@ export function ExplorePlantsSection() {
               </div>
 
               <div className="flex items-center gap-3 mt-3 mb-1">
-                <div className="w-10 h-10 rounded-xl bg-[#faf8f5] border border-[#e2ebe4] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#faf8f5] border border-[#e2ebe4] flex items-center justify-center shrink-0">
                   <BotanicalMotif id={selectedPlant.id} className="w-6 h-6" />
                 </div>
-                <div>
-                  <h3 className="text-2xl font-heading font-extrabold text-[#143d2b]">
+                <div className="min-w-0">
+                  <h3 id="plant-modal-title" className="text-xl sm:text-2xl font-heading font-extrabold text-[#143d2b]">
                     {selectedPlant.commonName}
                   </h3>
                   <p className="text-xs sm:text-sm font-serif italic text-[#78a386]">
@@ -274,13 +295,14 @@ export function ExplorePlantsSection() {
               </div>
 
               {/* Modal Footer */}
-              <div className="mt-6 pt-4 border-t border-[#e2ebe4] flex items-center justify-between">
+              <div className="mt-6 pt-4 border-t border-[#e2ebe4] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-[#78a386]">
                   Verified for responsible educational use
                 </span>
                 <button
+                  type="button"
                   onClick={() => setSelectedPlant(null)}
-                  className="px-6 py-2.5 rounded-full text-xs font-semibold bg-[#143d2b] text-white hover:bg-[#1b533a] transition-all cursor-pointer shadow-xs"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-full text-xs font-semibold bg-[#143d2b] text-white hover:bg-[#1b533a] transition-all cursor-pointer shadow-xs"
                 >
                   Close Guide
                 </button>

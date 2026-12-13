@@ -9,7 +9,6 @@ import {
   ShieldCheck, 
   Share2, 
   Sparkles,
-  ArrowRight,
   Leaf
 } from "lucide-react";
 
@@ -70,7 +69,7 @@ export function HowItWorksSection() {
   return (
     <section 
       id="how-it-works" 
-      className="py-24 sm:py-32 bg-[#f4f7f4] relative overflow-hidden border-t border-[#e2ebe4]"
+      className="scroll-mt-20 py-16 sm:py-24 lg:py-28 bg-[#f4f7f4] relative overflow-hidden border-t border-[#e2ebe4]"
     >
       {/* Subtle Background Botanical Accents */}
       <div className="absolute top-1/4 -right-16 w-80 h-80 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
@@ -79,7 +78,7 @@ export function HowItWorksSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 lg:mb-20">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -98,7 +97,7 @@ export function HowItWorksSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-3xl sm:text-4xl lg:text-5xl font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
+            className="text-[clamp(1.75rem,4.5vw,3rem)] font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
           >
             From Traditional Knowledge to Trusted Information
           </motion.h2>
@@ -127,7 +126,7 @@ export function HowItWorksSection() {
             className="absolute top-[38px] left-0 w-1/4 h-[3px] bg-gradient-to-r from-transparent via-white to-transparent z-1 blur-[1px]"
           />
 
-          <div className="grid grid-cols-5 gap-4 relative z-10">
+          <div className="grid grid-cols-5 gap-3 xl:gap-4 relative z-10">
             {steps.map((item, idx) => {
               const Icon = item.icon;
               return (
@@ -138,11 +137,11 @@ export function HowItWorksSection() {
                   viewport={{ once: true }}
                   transition={{ duration: 0.5, delay: idx * 0.12 }}
                   whileHover={{ y: -6 }}
-                  className="bg-white rounded-3xl p-5 border border-[#e2ebe4] hover:border-[#16a34a]/40 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group relative"
+                  className="bg-white rounded-3xl p-4 xl:p-5 border border-[#e2ebe4] hover:border-[#16a34a]/40 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group relative"
                 >
                   <div>
                     {/* Top Connected Node + Icon */}
-                    <div className="flex items-center justify-between mb-5">
+                    <div className="flex items-center justify-between mb-4 xl:mb-5">
                       <div className="w-10 h-10 rounded-2xl bg-white border-2 border-white shadow-md flex items-center justify-center font-heading font-extrabold text-xs text-[#143d2b] ring-4 ring-[#f4f7f4]">
                         {item.number}
                       </div>
@@ -154,10 +153,10 @@ export function HowItWorksSection() {
 
                     {/* Step Title & Tag */}
                     <div className="mb-2">
-                      <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border ${item.pillClass}`}>
+                      <span className={`inline-block text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border ${item.pillClass}`}>
                         {item.tag}
                       </span>
-                      <h3 className="font-heading font-extrabold text-xl text-[#143d2b] mt-2">
+                      <h3 className="font-heading font-extrabold text-lg xl:text-xl text-[#143d2b] mt-2 leading-snug">
                         {item.title}
                       </h3>
                     </div>
@@ -180,9 +179,9 @@ export function HowItWorksSection() {
         </div>
 
         {/* MOBILE & TABLET VERTICAL TIMELINE (hidden on desktop) */}
-        <div className="lg:hidden relative pl-6 sm:pl-8 space-y-6">
-          {/* Vertical Connecting Line */}
-          <div className="absolute top-4 bottom-4 left-[27px] sm:left-[35px] w-[3px] bg-gradient-to-b from-amber-300 via-teal-300 to-emerald-400 rounded-full" />
+        <div className="lg:hidden relative max-w-2xl mx-auto space-y-5 sm:space-y-6">
+          {/* Vertical Connecting Line — aligned with center of 36px (w-9) / 40px (w-10) step nodes */}
+          <div className="absolute top-4 bottom-4 left-[17px] sm:left-[19px] w-[3px] bg-gradient-to-b from-amber-300 via-teal-300 to-emerald-400 rounded-full" />
 
           {steps.map((item, idx) => {
             const Icon = item.icon;
@@ -193,7 +192,7 @@ export function HowItWorksSection() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="relative flex items-start gap-4"
+                className="relative flex items-start gap-3 sm:gap-4"
               >
                 {/* Node on the timeline */}
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white border-2 border-emerald-500 shadow-md flex items-center justify-center font-heading font-bold text-xs text-[#143d2b] shrink-0 z-10 ring-4 ring-[#f4f7f4]">
@@ -201,12 +200,12 @@ export function HowItWorksSection() {
                 </div>
 
                 {/* Card Content */}
-                <div className="flex-1 bg-white rounded-3xl p-5 border border-[#e2ebe4] shadow-xs">
-                  <div className="flex items-center justify-between mb-2">
+                <div className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-5 border border-[#e2ebe4] shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <span className={`text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-md border ${item.pillClass}`}>
                       {item.tag}
                     </span>
-                    <div className={`w-8 h-8 rounded-xl ${item.color} border flex items-center justify-center`}>
+                    <div className={`w-8 h-8 rounded-xl ${item.color} border flex items-center justify-center shrink-0`}>
                       <Icon className="w-3.5 h-3.5" />
                     </div>
                   </div>

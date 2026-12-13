@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import MobileAppHeader from "@/components/community/MobileAppHeader";
+import {
+  HealthSafetyHeader,
+  HealthSafetyCard,
+  HealthSafetyFooter,
+} from "@/components/community/HealthSafetyLayout";
 import {
   ShieldAlert,
   ArrowRight,
@@ -10,11 +16,17 @@ import {
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
-  HelpCircle,
   Loader2,
   Heart,
   Stethoscope,
   Building2,
+  Clock,
+  Check,
+  Baby,
+  User,
+  UserCheck,
+  HeartHandshake,
+  ShieldCheck,
 } from "lucide-react";
 import {
   getScreeningSeverity,
@@ -28,20 +40,27 @@ import {
 } from "@/components/community/CommunityIcons2D";
 
 const HEALTH_CONCERNS = [
-  { id: "cough", label: "Cough, Colds & Breathing", icon: "🍃" },
-  { id: "digestion", label: "Stomach & Digestive Comfort", icon: "🍵" },
-  { id: "wellness", label: "Everyday Wellness & Energy", icon: "✨" },
-  { id: "relaxation", label: "Relaxation, Sleep & Stress", icon: "🌙" },
-  { id: "aches", label: "Minor Body Aches & Stiffness", icon: "🌱" },
-  { id: "skin", label: "Minor Skin Relief", icon: "🌿" },
-  { id: "other", label: "General Botanical Interest", icon: "📖" },
+  { id: "cough", label: "Cough, Colds & Breathing", icon: "🍃", iconBg: "bg-emerald-50 border-emerald-200", activeBg: "bg-gradient-to-r from-emerald-50 to-teal-50/70 border-emerald-500 shadow-emerald-500/15" },
+  { id: "digestion", label: "Stomach & Digestive Comfort", icon: "🍵", iconBg: "bg-teal-50 border-teal-200", activeBg: "bg-gradient-to-r from-teal-50 to-emerald-50/70 border-teal-500 shadow-teal-500/15" },
+  { id: "wellness", label: "Everyday Wellness & Energy", icon: "✨", iconBg: "bg-amber-50 border-amber-200", activeBg: "bg-gradient-to-r from-amber-50 to-emerald-50/60 border-amber-500 shadow-amber-500/15" },
+  { id: "relaxation", label: "Relaxation, Sleep & Stress", icon: "🌙", iconBg: "bg-indigo-50 border-indigo-200", activeBg: "bg-gradient-to-r from-indigo-50 to-teal-50/60 border-indigo-400 shadow-indigo-500/15" },
+  { id: "aches", label: "Minor Body Aches & Stiffness", icon: "🌱", iconBg: "bg-lime-50 border-lime-200", activeBg: "bg-gradient-to-r from-lime-50 to-emerald-50/70 border-lime-600 shadow-lime-500/15" },
+  { id: "skin", label: "Minor Skin Relief", icon: "🌿", iconBg: "bg-emerald-50 border-emerald-200", activeBg: "bg-gradient-to-r from-emerald-50 to-lime-50/70 border-emerald-500 shadow-emerald-500/15" },
+  { id: "other", label: "General Botanical Interest", icon: "📖", iconBg: "bg-sky-50 border-sky-200", activeBg: "bg-gradient-to-r from-sky-50 to-emerald-50/70 border-sky-500 shadow-sky-500/15" },
 ];
 
 const AGE_GROUPS = [
-  { id: "under-2", label: "Infant (Under 2 years old)" },
-  { id: "2-17", label: "Child / Youth (2 - 17 years old)" },
-  { id: "18-64", label: "Adult (18 - 64 years old)" },
-  { id: "65-plus", label: "Senior Adult (65 years or older)" },
+  { id: "under-2", label: "Infant (Under 2 years old)", icon: Baby },
+  { id: "2-17", label: "Child / Youth (2–17 years old)", icon: User },
+  { id: "18-64", label: "Adult (18–64 years old)", icon: UserCheck },
+  { id: "65-plus", label: "Senior Adult (65 years or older)", icon: HeartHandshake },
+];
+
+const SCREENING_STEPS = [
+  { number: 1, shortLabel: "Goals & Age" },
+  { number: 2, shortLabel: "Meds & Allergies" },
+  { number: 3, shortLabel: "Health Safety" },
+  { number: 4, shortLabel: "Review" },
 ];
 
 const MEDICATION_OPTIONS = [
@@ -59,6 +78,7 @@ const ALLERGY_OPTIONS = [
 ];
 
 export default function HealthScreeningPage() {
+  const shouldReduceMotion = useReducedMotion();
   // Wizard Step (1 to 4)
   const [step, setStep] = useState(1);
   const totalSteps = 4;
@@ -113,9 +133,9 @@ export default function HealthScreeningPage() {
 
   if (loadingInitial) {
     return (
-      <div className="flex flex-col min-h-screen items-center justify-center space-y-3 bg-[#faf9f5]">
+      <div className="flex flex-col min-h-dvh items-center justify-center space-y-3 bg-transparent px-4">
         <Loader2 className="w-8 h-8 text-emerald-700 animate-spin" />
-        <p className="text-xs text-[#52796f] font-bold">Verifying health safety records...</p>
+        <p className="text-xs text-[#52796f] font-bold text-center">Verifying health safety records...</p>
       </div>
     );
   }
@@ -201,259 +221,375 @@ export default function HealthScreeningPage() {
     }
   };
 
+  const isRetakeMode = Boolean(
+    existingScreening && existingScreening.evaluationResult === "ELIGIBLE_TO_CONTINUE"
+  );
+
   return (
-    <div className="flex flex-col min-h-screen">
-      {/* App Header */}
-      <MobileAppHeader
-        showBack={true}
-        backHref="/community/profile"
-        title="Health Safety Screening"
-        subtitle="Let's start with a quick safety check"
-      />
-
-      <div className="flex-1 px-4 sm:px-6 py-4 space-y-5">
-        {/* Screening Intro Header */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#f2f8f4] via-[#faf9f5] to-[#edf6f0] border border-[#dcebe0] flex flex-col sm:flex-row items-center justify-between gap-3.5 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0 shadow-2xs">
-              <LeafShield2DIcon size={24} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading font-black text-base sm:text-lg text-[#0f2c20]">
-                  Let&apos;s Check What&apos;s Safe for You
-                </h1>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  About 1 minute
-                </span>
-              </div>
-              <p className="text-xs text-[#52796f] mt-0.5">
-                Answer a few questions before exploring herbal options.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Step Progress Indicator (Step X of 4 • Track + Dots) */}
-        <div className="space-y-2 p-3.5 rounded-2xl bg-white border border-[#dde6df] shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-[#52796f]">
-            <span className="font-heading font-extrabold text-[#0f2c20]">
-              Step {step} of {totalSteps}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {[1, 2, 3, 4].map((s) => (
-                <span
-                  key={s}
-                  className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
-                    s === step
-                      ? "bg-emerald-600 scale-125 ring-2 ring-emerald-200"
-                      : s < step
-                      ? "bg-emerald-500"
-                      : "bg-[#dde6df]"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="w-full h-1.5 rounded-full bg-[#e2ebe4] overflow-hidden">
+    <div className={`flex flex-col ${isRetakeMode ? "min-h-screen" : "min-h-dvh"}`}>
+      {/* App Header: Shown only when retaking/editing screening from Profile/Settings.
+          Initial onboarding renders a polished, contained standalone header. */}
+      {isRetakeMode ? (
+        <MobileAppHeader
+          showBack={true}
+          backHref="/community/profile"
+          title="Health Safety Screening"
+          subtitle="Update your safety screening"
+        />
+      ) : (
+        <HealthSafetyHeader
+          subtitle="Health Safety Onboarding"
+          badge={
             <div
-              className="h-full bg-emerald-600 transition-all duration-300 rounded-full"
-              style={{ width: `${(step / totalSteps) * 100}%` }}
-            />
-          </div>
-        </div>
-
-        {/* "Why we ask this" explanation banner */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-emerald-50/90 border border-emerald-200/80 shadow-2xs space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-950 uppercase tracking-wider">
-            <HelpCircle className="w-4 h-4 text-emerald-700" />
-            <span>Why we ask this</span>
-          </div>
-          <p className="text-xs sm:text-sm text-emerald-950 font-semibold leading-relaxed">
-            Before showing recommendation-oriented herbal information, NaturAide asks a few questions to help determine whether this feature is appropriate for you.
-          </p>
-          <p className="text-[11px] sm:text-xs text-emerald-900 leading-relaxed font-normal">
-            This information helps NaturAide perform an initial safety screening before showing recommendation-oriented herbal information. NaturAide does not diagnose medical conditions.
-          </p>
-        </div>
-
-        {/* Existing screening alert if already screened */}
-        {existingScreening && step === 1 && (() => {
-          const existingSev = getScreeningSeverity(existingScreening);
-          const meta = getSeverityMeta(existingSev);
-
-          return (
-            <div
-              className={`p-4 rounded-2xl border ${meta.colorScheme.border} ${meta.colorScheme.borderAccent} ${meta.colorScheme.bg} text-xs space-y-2 transition-all duration-200`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[11px] sm:text-xs font-bold shadow-sm shadow-emerald-600/20"
+              aria-label={`Step ${step} of ${totalSteps}`}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {existingSev === "severe" ? (
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 animate-pulse" />
-                  ) : existingSev === "moderate" ? (
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  )}
-                  <div>
-                    <p className={`font-extrabold ${meta.colorScheme.text}`}>
-                      {meta.title}
-                    </p>
-                    <p className={`text-[11px] ${meta.colorScheme.subtext} mt-0.5 font-medium leading-relaxed`}>
-                      {meta.description}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ml-2 ${meta.colorScheme.badge}`}
-                >
-                  {meta.badgeLabel}
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-500">
-                Completed on {existingScreening.createdAt ? new Date(String(existingScreening.createdAt)).toLocaleDateString() : "earlier"}
-              </p>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse shrink-0" />
+              <span>
+                Step {step} <span className="text-emerald-100 font-medium">/ {totalSteps}</span>
+              </span>
             </div>
-          );
-        })()}
+          }
+        />
+      )}
 
-        {errorMessage && (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <p className="font-medium flex-1">{errorMessage}</p>
-          </div>
-        )}
+      <div className={`flex-1 px-3.5 sm:px-6 ${isRetakeMode ? "py-3.5" : "py-3.5 sm:py-5 pb-6"} flex flex-col justify-between gap-4`}>
+        {/* SINGLE UNIFIED COMPACT ONBOARDING CONTAINER */}
+        <HealthSafetyCard tone="botanical">
+          {/* Vibrant Deep-Forest & Emerald Gradient Top Band */}
+          <div className="relative px-4 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#0e3424] via-[#134a34] to-[#0f5c4a] text-white overflow-hidden space-y-3.5">
+            {/* Soft luminous botanical accent glows */}
+            <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-emerald-400/20 blur-2xl" />
+            <div className="pointer-events-none absolute -bottom-10 left-1/4 w-36 h-36 rounded-full bg-teal-300/15 blur-2xl" />
 
-        {/* FORM CONTENT BY STEP */}
-        <div className="bg-white rounded-3xl border border-[#dde6df] p-5 sm:p-6 shadow-2xs space-y-5">
-          {/* STEP 1: CONCERN & AGE */}
-          {step === 1 && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#0f2c20]">
-                  What brings you to NaturAide?
-                </h2>
-                <p className="text-xs sm:text-sm text-[#52796f] mt-1">
-                  Select your primary wellness or traditional remedy interest.
-                </p>
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-emerald-100 shrink-0 shadow-sm">
+                  <LeafShield2DIcon size={22} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-heading font-extrabold text-[clamp(1.05rem,3vw,1.35rem)] text-white tracking-tight leading-tight">
+                      Let&apos;s Check What&apos;s Safe for You
+                    </h1>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 backdrop-blur-xs shrink-0">
+                      <Clock className="w-2.5 h-2.5 shrink-0" />
+                      <span>~1 min</span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-emerald-100/85 mt-0.5">
+                    Quick safety check before exploring herbal options.
+                  </p>
+                </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 gap-2.5">
-                {HEALTH_CONCERNS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setHealthConcern(item.label)}
-                    className={`w-full p-3.5 rounded-2xl text-left border flex items-center gap-3 transition-all cursor-pointer ${
-                      healthConcern === item.label
-                        ? "bg-emerald-50 border-emerald-500 text-[#0f2c20] font-bold shadow-xs"
-                        : "bg-[#faf9f5] border-[#dde6df] text-[#3d4a45] hover:border-emerald-300"
-                    }`}
-                  >
-                    <span className="text-lg">{item.icon}</span>
-                    <span className="text-xs sm:text-sm flex-1">{item.label}</span>
-                    {healthConcern === item.label && (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              <div className="pt-2">
-                <label className="block font-heading font-extrabold text-sm sm:text-base text-[#0f2c20] mb-1">
-                  Age Group of the Intended Person
-                </label>
-                <p className="text-xs text-[#52796f] mb-3">
-                  Certain herbs have specific pediatric or geriatric safety considerations.
-                </p>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {AGE_GROUPS.map((ag) => {
-                    const isSelected = ageGroup === ag.id;
-                    const isCaution = ag.id === "under-2" || ag.id === "65-plus";
-
-                    return (
-                      <label
-                        key={ag.id}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all duration-200 ${
-                          isSelected
-                            ? isCaution
-                              ? "bg-amber-50/85 border-amber-400 text-amber-950 font-bold shadow-xs border-l-4 border-l-amber-500"
-                              : "bg-emerald-50 border-emerald-500 text-[#0f2c20] font-bold shadow-xs border-l-4 border-l-emerald-600"
-                            : "bg-[#faf9f5] border-[#dde6df] text-[#3d4a45] hover:border-slate-300"
+            {/* Animated 4-Step Progress Strip */}
+            <div className="relative z-10 space-y-2">
+              <div className="hidden sm:grid sm:grid-cols-4 gap-1.5">
+                {SCREENING_STEPS.map((s) => {
+                  const isDone = s.number < step;
+                  const isCurrent = s.number === step;
+                  return (
+                    <div
+                      key={s.number}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] transition-all duration-300 ${
+                        isCurrent
+                          ? "bg-white text-[#0f3828] border-white font-extrabold shadow-sm"
+                          : isDone
+                          ? "bg-emerald-400/20 border-emerald-300/35 text-emerald-50 font-semibold"
+                          : "bg-white/8 border-white/15 text-emerald-100/70 font-medium"
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-extrabold shrink-0 transition-all ${
+                          isCurrent
+                            ? "bg-gradient-to-br from-emerald-600 to-teal-600 text-white"
+                            : isDone
+                            ? "bg-emerald-400 text-[#0f3828]"
+                            : "bg-white/15 text-emerald-100"
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="ageGroup"
-                          value={ag.id}
-                          checked={isSelected}
-                          onChange={(e) => setAgeGroup(e.target.value)}
-                          className={`w-4 h-4 mt-0.5 ${isCaution ? "accent-amber-600 text-amber-600" : "accent-emerald-600 text-emerald-600"}`}
-                        />
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs sm:text-sm">{ag.label}</span>
-                            {isSelected && (
-                              <span
-                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border transition-all ${
-                                  isCaution
-                                    ? "bg-amber-100 text-amber-900 border-amber-300"
-                                    : "bg-emerald-100 text-emerald-900 border-emerald-300"
-                                }`}
-                              >
-                                {isCaution ? "Caution" : "Low Risk"}
-                              </span>
-                            )}
-                          </div>
-                          {isSelected && (
-                            <p
-                              className={`text-[11px] mt-1 flex items-center gap-1 font-medium transition-opacity duration-200 ${
-                                isCaution ? "text-amber-800" : "text-emerald-800"
-                              }`}
-                            >
-                              {isCaution ? (
-                                <>
-                                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                  <span>
-                                    {ag.id === "under-2"
-                                      ? "Pediatric metabolic clearance requires direct clinical supervision."
-                                      : "Senior physiological sensitivity and prescription drug interactions apply."}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                  <span>Standard age eligibility for herbal wellness guidance.</span>
-                                </>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      </label>
+                        {isDone ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : s.number}
+                      </span>
+                      <span className="truncate">{s.shortLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex sm:hidden items-center justify-between text-[11px]">
+                <span className="font-bold text-white">{SCREENING_STEPS[step - 1]?.shortLabel}</span>
+                <span className="font-semibold text-emerald-200">{Math.round((step / totalSteps) * 100)}%</span>
+              </div>
+
+              <div
+                className="w-full h-2 rounded-full bg-white/15 overflow-hidden p-0.5"
+                role="progressbar"
+                aria-valuenow={step}
+                aria-valuemin={1}
+                aria-valuemax={totalSteps}
+                aria-label={`Onboarding progress: Step ${step} of ${totalSteps}`}
+              >
+                <motion.div
+                  className="h-full bg-gradient-to-r from-lime-300 via-emerald-300 to-teal-200 rounded-full shadow-[0_0_10px_rgba(110,231,183,0.7)]"
+                  initial={false}
+                  animate={{ width: `${(step / totalSteps) * 100}%` }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 26 }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Warm Botanical Safety Notice Strip */}
+          <div className="px-4 py-2.5 sm:px-6 bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-amber-50/50 border-b border-emerald-100 flex items-start sm:items-center gap-2 text-[11px] sm:text-xs text-[#1d4534]">
+            <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+              <ShieldCheck className="w-3.5 h-3.5" />
+            </span>
+            <p className="leading-snug">
+              <strong className="font-bold text-[#0f3828]">Why we ask:</strong>{" "}
+              Determines whether herbal guidance is safe for you. NaturAide does not diagnose medical conditions.
+            </p>
+          </div>
+
+          {/* Main Form Body Inside the Single Container */}
+          <div className="p-4 sm:p-6 space-y-5">
+            {/* Existing screening alert if already screened */}
+            {existingScreening && step === 1 && (() => {
+              const existingSev = getScreeningSeverity(existingScreening);
+              const meta = getSeverityMeta(existingSev);
+
+              return (
+                <div
+                  className={`p-3.5 rounded-2xl border ${meta.colorScheme.border} ${meta.colorScheme.borderAccent} ${meta.colorScheme.bg} text-xs space-y-1.5`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {existingSev === "severe" ? (
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      ) : existingSev === "moderate" ? (
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      )}
+                      <p className={`font-extrabold ${meta.colorScheme.text} truncate`}>
+                        {meta.title}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${meta.colorScheme.badge}`}
+                    >
+                      {meta.badgeLabel}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    Completed on {existingScreening.createdAt ? new Date(String(existingScreening.createdAt)).toLocaleDateString() : "earlier"}
+                  </p>
+                </div>
+              );
+            })()}
+
+            <AnimatePresence>
+              {errorMessage && (
+                <motion.div
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2"
+                  role="alert"
+                >
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <p className="font-medium flex-1 min-w-0 break-words">{errorMessage}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* ANIMATED STEP CONTENT */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={step}
+                initial={shouldReduceMotion ? false : { opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+              >
+            {/* STEP 1: CONCERN & AGE */}
+            {step === 1 && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-heading font-extrabold text-sm sm:text-base text-[#0f3828]">
+                      What brings you to NaturAide?
+                    </h2>
+                    <p className="text-[11px] sm:text-xs text-[#4f7264] mt-0.5">
+                      Choose your primary wellness interest.
+                    </p>
+                  </div>
+                  <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
+                    Select 1
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {HEALTH_CONCERNS.map((item, idx) => {
+                    const isSelected = healthConcern === item.label;
+                    return (
+                      <motion.button
+                        key={item.id}
+                        type="button"
+                        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22, delay: idx * 0.03 }}
+                        whileHover={shouldReduceMotion ? undefined : { y: -2, scale: 1.01 }}
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+                        onClick={() => setHealthConcern(item.label)}
+                        aria-pressed={isSelected}
+                        className={`w-full min-h-[48px] px-3 py-2.5 rounded-xl text-left border-[1.5px] flex items-center gap-2.5 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                          isSelected
+                            ? `${item.activeBg} text-[#0f3828] font-bold shadow-sm`
+                            : "bg-[#fafcf9] border-[#e1ece5] text-[#283c33] hover:bg-white hover:border-emerald-300/90 hover:shadow-xs"
+                        }`}
+                      >
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 border transition-transform ${
+                            isSelected ? `${item.iconBg} scale-105 shadow-2xs` : `${item.iconBg}`
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {item.icon}
+                        </span>
+                        <span className="text-xs sm:text-[13px] flex-1 leading-snug">{item.label}</span>
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-[1.5px] transition-all ${
+                            isSelected
+                              ? "bg-gradient-to-br from-emerald-500 to-teal-600 border-emerald-600 text-white shadow-xs"
+                              : "border-[#c8dad0] bg-white"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                      </motion.button>
                     );
                   })}
                 </div>
+
+                <div className="pt-4 border-t border-emerald-100">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div>
+                      <label className="block font-heading font-extrabold text-sm sm:text-base text-[#0f3828]">
+                        Age Group of the Intended Person
+                      </label>
+                      <p className="text-[11px] sm:text-xs text-[#4f7264] mt-0.5">
+                        Used for pediatric and senior safety checks.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {AGE_GROUPS.map((ag) => {
+                      const isSelected = ageGroup === ag.id;
+                      const isCaution = ag.id === "under-2" || ag.id === "65-plus";
+                      const AgeIcon = ag.icon;
+
+                      return (
+                        <motion.label
+                          key={ag.id}
+                          whileHover={shouldReduceMotion ? undefined : { y: -1.5 }}
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+                          className={`flex items-start gap-2.5 min-h-[48px] px-3 py-2.5 rounded-xl border-[1.5px] cursor-pointer transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-600 ${
+                            isSelected
+                              ? isCaution
+                                ? "bg-gradient-to-r from-amber-50 to-orange-50/60 border-amber-400 text-amber-950 font-bold shadow-sm shadow-amber-500/10"
+                                : "bg-gradient-to-r from-emerald-50 to-teal-50/70 border-emerald-500 text-[#0f3828] font-bold shadow-sm shadow-emerald-500/15"
+                              : "bg-[#fafcf9] border-[#e1ece5] text-[#283c33] hover:bg-white hover:border-emerald-300/90 hover:shadow-xs"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="ageGroup"
+                            value={ag.id}
+                            checked={isSelected}
+                            onChange={(e) => setAgeGroup(e.target.value)}
+                            className="sr-only"
+                          />
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                              isSelected
+                                ? isCaution
+                                  ? "bg-amber-100 border-amber-300 text-amber-800"
+                                  : "bg-gradient-to-br from-emerald-500 to-teal-600 border-emerald-600 text-white shadow-2xs"
+                                : "bg-emerald-50/70 border-emerald-200/80 text-emerald-700"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <AgeIcon className="w-4 h-4" />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <span className="text-xs sm:text-[13px] leading-snug">{ag.label}</span>
+                              {isSelected && (
+                                <span
+                                  className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full border shrink-0 ${
+                                    isCaution
+                                      ? "bg-amber-100 text-amber-900 border-amber-300"
+                                      : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                                  }`}
+                                >
+                                  {isCaution ? "Caution" : "Low Risk"}
+                                </span>
+                              )}
+                            </div>
+                            {isSelected && (
+                              <motion.p
+                                initial={shouldReduceMotion ? false : { opacity: 0, y: -3 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className={`text-[10px] mt-1 flex items-start gap-1 font-medium leading-snug ${
+                                  isCaution ? "text-amber-800" : "text-emerald-800"
+                                }`}
+                              >
+                                {isCaution ? (
+                                  <>
+                                    <AlertCircle className="w-3 h-3 text-amber-600 shrink-0 mt-0.5" />
+                                    <span>
+                                      {ag.id === "under-2"
+                                        ? "Requires direct clinical supervision."
+                                        : "Senior sensitivity & drug interactions apply."}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0 mt-0.5" />
+                                    <span>Standard herbal wellness eligibility.</span>
+                                  </>
+                                )}
+                              </motion.p>
+                            )}
+                          </div>
+                        </motion.label>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* STEP 2: MEDICATIONS & ALLERGIES */}
           {step === 2 && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div>
-                <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#0f2c20]">
+                <h2 className="font-heading font-extrabold text-[clamp(1.1rem,3vw,1.35rem)] text-[#143d2b] tracking-tight">
                   Current Medications & Known Allergies
                 </h2>
-                <p className="text-xs sm:text-sm text-[#52796f] mt-1">
+                <p className="text-xs sm:text-sm text-[#52796f] mt-1 leading-relaxed">
                   Herbal remedies contain pharmacologically active constituents that can interact with medicines.
                 </p>
               </div>
 
-              <div className="space-y-2.5">
-                <label className="block text-xs font-bold text-[#0f2c20] uppercase tracking-wider">
+              <div className="space-y-3">
+                <label className="block text-xs font-bold text-[#143d2b] uppercase tracking-wider">
                   Are you currently taking any prescription medications?
                 </label>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {MEDICATION_OPTIONS.map((opt) => {
                     const isSelected = selectedMeds.includes(opt.id);
                     const isSevere = opt.id === "blood-thinners";
@@ -462,34 +598,34 @@ export default function HealthScreeningPage() {
                     return (
                       <label
                         key={opt.id}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all duration-200 ${
+                        className={`flex items-start gap-3 min-h-[56px] p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
                           isSelected
                             ? isSevere
-                              ? "bg-rose-50/90 border-rose-300 text-rose-950 font-bold shadow-xs border-l-4 border-l-rose-600"
+                              ? "bg-rose-50/90 border-rose-400 text-rose-950 font-bold shadow-xs"
                               : isCaution
-                              ? "bg-amber-50/85 border-amber-300 text-amber-950 font-bold shadow-xs border-l-4 border-l-amber-500"
-                              : "bg-emerald-50/85 border-emerald-300 text-[#0f2c20] font-bold shadow-xs border-l-4 border-l-emerald-600"
-                            : "bg-[#faf9f5] border-[#dde6df] text-[#3d4a45] hover:border-slate-300"
+                              ? "bg-amber-50/85 border-amber-400 text-amber-950 font-bold shadow-xs"
+                              : "bg-[#f0faf3] border-[#16a34a] text-[#143d2b] font-bold shadow-xs"
+                            : "bg-[#fafaf7] border-[#e3ebe5] text-[#2f4038] hover:bg-white hover:border-[#b9d4c2]"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleMedication(opt.id)}
-                          className={`w-4 h-4 mt-0.5 rounded ${
+                          className={`w-5 h-5 mt-0.5 shrink-0 rounded ${
                             isSevere
                               ? "accent-rose-600 text-rose-600"
                               : isCaution
                               ? "accent-amber-600 text-amber-600"
-                              : "accent-emerald-600 text-emerald-600"
+                              : "accent-[#16a34a] text-[#16a34a]"
                           }`}
                         />
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm leading-relaxed">{opt.label}</span>
                             {isSelected && (
                               <span
-                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ml-2 ${
+                                className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${
                                   isSevere
                                     ? "bg-rose-100 text-rose-900 border-rose-300"
                                     : isCaution
@@ -532,11 +668,11 @@ export default function HealthScreeningPage() {
                 </div>
               </div>
 
-              <div className="pt-2 space-y-2.5">
-                <label className="block text-xs font-bold text-[#0f2c20] uppercase tracking-wider">
+              <div className="pt-4 border-t border-[#ebf1ec] space-y-3">
+                <label className="block text-xs font-bold text-[#143d2b] uppercase tracking-wider">
                   Do you have known allergies to specific plant families?
                 </label>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {ALLERGY_OPTIONS.map((opt) => {
                     const isSelected = selectedAllergies.includes(opt.id);
                     const isCaution = opt.id === "asteraceae" || opt.id === "lamiaceae";
@@ -544,28 +680,28 @@ export default function HealthScreeningPage() {
                     return (
                       <label
                         key={opt.id}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all duration-200 ${
+                        className={`flex items-start gap-3 min-h-[56px] p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
                           isSelected
                             ? isCaution
-                              ? "bg-amber-50/85 border-amber-300 text-amber-950 font-bold shadow-xs border-l-4 border-l-amber-500"
-                              : "bg-emerald-50/85 border-emerald-300 text-[#0f2c20] font-bold shadow-xs border-l-4 border-l-emerald-600"
-                            : "bg-[#faf9f5] border-[#dde6df] text-[#3d4a45] hover:border-slate-300"
+                              ? "bg-amber-50/85 border-amber-400 text-amber-950 font-bold shadow-xs"
+                              : "bg-[#f0faf3] border-[#16a34a] text-[#143d2b] font-bold shadow-xs"
+                            : "bg-[#fafaf7] border-[#e3ebe5] text-[#2f4038] hover:bg-white hover:border-[#b9d4c2]"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleAllergy(opt.id)}
-                          className={`w-4 h-4 mt-0.5 rounded ${
-                            isCaution ? "accent-amber-600 text-amber-600" : "accent-emerald-600 text-emerald-600"
+                          className={`w-5 h-5 mt-0.5 shrink-0 rounded ${
+                            isCaution ? "accent-amber-600 text-amber-600" : "accent-[#16a34a] text-[#16a34a]"
                           }`}
                         />
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm leading-relaxed">{opt.label}</span>
                             {isSelected && (
                               <span
-                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ml-2 ${
+                                className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${
                                   isCaution
                                     ? "bg-amber-100 text-amber-900 border-amber-300"
                                     : "bg-emerald-100 text-emerald-900 border-emerald-300"
@@ -607,10 +743,10 @@ export default function HealthScreeningPage() {
           {step === 3 && (
             <div className="space-y-5">
               <div>
-                <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#0f2c20]">
+                <h2 className="font-heading font-extrabold text-[clamp(1.1rem,3vw,1.35rem)] text-[#143d2b] tracking-tight">
                   Health Safety Assessment
                 </h2>
-                <p className="text-xs sm:text-sm text-[#52796f] mt-1">
+                <p className="text-xs sm:text-sm text-[#52796f] mt-1 leading-relaxed">
                   NaturAide checks these safety factors to determine whether recommendation-oriented guidance is appropriate.
                 </p>
               </div>
@@ -647,14 +783,14 @@ export default function HealthScreeningPage() {
                   Are you currently pregnant or actively breastfeeding?
                 </p>
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsPregnantOrLactating(true)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       isPregnantOrLactating === true
                         ? "bg-amber-600 text-white border-amber-600 shadow-xs"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-amber-300"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-amber-300"
                     }`}
                   >
                     Yes
@@ -662,10 +798,10 @@ export default function HealthScreeningPage() {
                   <button
                     type="button"
                     onClick={() => setIsPregnantOrLactating(false)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       isPregnantOrLactating === false
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-emerald-300"
+                        ? "bg-[#16a34a] text-white border-[#16a34a] shadow-xs"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-[#b9d4c2]"
                     }`}
                   >
                     No / Not Applicable
@@ -725,14 +861,14 @@ export default function HealthScreeningPage() {
                   Are you experiencing acute symptoms such as shortness of breath, severe chest pain, coughing blood, fever lasting over 3 days, or sudden severe abdominal pain?
                 </p>
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setHasSevereSymptoms(true)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       hasSevereSymptoms === true
                         ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-xs font-extrabold"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-rose-300"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-rose-300"
                     }`}
                   >
                     Yes, I have severe symptoms
@@ -740,10 +876,10 @@ export default function HealthScreeningPage() {
                   <button
                     type="button"
                     onClick={() => setHasSevereSymptoms(false)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       hasSevereSymptoms === false
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs font-bold"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-emerald-300"
+                        ? "bg-[#16a34a] text-white border-[#16a34a] shadow-xs font-bold"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-[#b9d4c2]"
                     }`}
                   >
                     No severe symptoms
@@ -818,14 +954,14 @@ export default function HealthScreeningPage() {
                   Have you been diagnosed with severe chronic kidney failure or advanced liver disease?
                 </p>
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setHasOrganFailure(true)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       hasOrganFailure === true
                         ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-xs font-extrabold"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-rose-300"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-rose-300"
                     }`}
                   >
                     Yes
@@ -833,10 +969,10 @@ export default function HealthScreeningPage() {
                   <button
                     type="button"
                     onClick={() => setHasOrganFailure(false)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
+                    className={`min-h-11 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all duration-200 cursor-pointer ${
                       hasOrganFailure === false
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs font-bold"
-                        : "bg-white text-[#3d4a45] border-[#dde6df] hover:border-emerald-300"
+                        ? "bg-[#16a34a] text-white border-[#16a34a] shadow-xs font-bold"
+                        : "bg-white text-[#2f4038] border-[#dce6df] hover:border-[#b9d4c2]"
                     }`}
                   >
                     No
@@ -893,10 +1029,10 @@ export default function HealthScreeningPage() {
             return (
               <div className="space-y-5">
                 <div>
-                  <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#0f2c20]">
+                  <h2 className="font-heading font-extrabold text-[clamp(1.1rem,3vw,1.35rem)] text-[#143d2b] tracking-tight">
                     Review Your Screening Responses
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#52796f] mt-1">
+                  <p className="text-xs sm:text-sm text-[#52796f] mt-1 leading-relaxed">
                     Please verify your responses before submitting for safety evaluation.
                   </p>
                 </div>
@@ -1006,16 +1142,16 @@ export default function HealthScreeningPage() {
                 )}
 
                 {/* DETAILED RESPONSES TABLE WITH SEVERITY COLOR BADGES */}
-                <div className="divide-y divide-[#f0f4f1] border border-[#dde6df] rounded-2xl overflow-hidden bg-[#faf9f5]">
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Wellness Concern:</span>
-                    <span className="font-bold text-[#0f2c20] text-right">{healthConcern}</span>
+                <div className="divide-y divide-[#ebf1ec] border border-[#dce6df] rounded-2xl overflow-hidden bg-[#fafaf7]">
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Wellness Concern</span>
+                    <span className="font-bold text-[#143d2b] sm:text-right">{healthConcern}</span>
                   </div>
 
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Age Group:</span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#0f2c20]">
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Age Group</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#143d2b]">
                         {AGE_GROUPS.find((a) => a.id === ageGroup)?.label}
                       </span>
                       {ageGroup === "under-2" || ageGroup === "65-plus" ? (
@@ -1030,10 +1166,10 @@ export default function HealthScreeningPage() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Medications:</span>
-                    <div className="flex items-center gap-2 text-right">
-                      <span className="font-bold text-[#0f2c20] max-w-[200px]">
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Medications</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#143d2b]">
                         {selectedMeds.includes("none") ? "None" : `${selectedMeds.length} category reported`}
                       </span>
                       {selectedMeds.includes("blood-thinners") ? (
@@ -1052,10 +1188,10 @@ export default function HealthScreeningPage() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Pregnant / Nursing:</span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#0f2c20]">
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Pregnant / Nursing</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#143d2b]">
                         {isPregnantOrLactating ? "Yes" : "No"}
                       </span>
                       {isPregnantOrLactating ? (
@@ -1070,10 +1206,10 @@ export default function HealthScreeningPage() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Severe Symptoms:</span>
-                    <div className="flex items-center gap-2">
-                      <span className={`font-bold ${hasSevereSymptoms ? "text-rose-700" : "text-[#0f2c20]"}`}>
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Severe Symptoms</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-bold ${hasSevereSymptoms ? "text-rose-700" : "text-[#143d2b]"}`}>
                         {hasSevereSymptoms ? "Reported" : "None"}
                       </span>
                       {hasSevereSymptoms ? (
@@ -1088,10 +1224,10 @@ export default function HealthScreeningPage() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 flex items-center justify-between text-xs">
-                    <span className="text-[#52796f] font-medium">Severe Organ Impairment:</span>
-                    <div className="flex items-center gap-2">
-                      <span className={`font-bold ${hasOrganFailure ? "text-rose-700" : "text-[#0f2c20]"}`}>
+                  <div className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+                    <span className="text-[#52796f] font-medium">Severe Organ Impairment</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-bold ${hasOrganFailure ? "text-rose-700" : "text-[#143d2b]"}`}>
                         {hasOrganFailure ? "Yes" : "No"}
                       </span>
                       {hasOrganFailure ? (
@@ -1114,25 +1250,50 @@ export default function HealthScreeningPage() {
             );
           })()}
 
-          {/* NAVIGATION BUTTONS */}
-          <div className="flex items-center justify-between pt-3 border-t border-[#f0f4f1]">
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* INTEGRATED BOTTOM ACTION BAR */}
+          <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-gradient-to-r from-[#f6faf7] via-[#fafcf9] to-[#f4faf6] border-t border-emerald-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
             {step > 1 ? (
-              <button
+              <motion.button
                 type="button"
-                onClick={() => setStep(step - 1)}
+                whileHover={shouldReduceMotion ? undefined : { x: -2 }}
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                onClick={() => {
+                  setStep(step - 1);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
                 disabled={isSubmitting}
-                className="px-4 py-2.5 rounded-xl border border-[#dde6df] hover:bg-[#faf9f5] text-xs font-bold text-[#0f2c20] flex items-center gap-1.5 transition-all cursor-pointer"
+                className="min-h-11 w-full sm:w-auto px-5 py-2.5 rounded-full border border-emerald-200 bg-white hover:bg-emerald-50/70 text-xs sm:text-sm font-bold text-[#0f3828] flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
-              </button>
+              </motion.button>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
 
             {step < totalSteps ? (
-              <button
+              <motion.button
                 type="button"
+                whileHover={
+                  shouldReduceMotion ||
+                  (step === 1 && !canContinueStep1) ||
+                  (step === 2 && !canContinueStep2) ||
+                  (step === 3 && !canContinueStep3)
+                    ? undefined
+                    : { y: -1, scale: 1.01 }
+                }
+                whileTap={
+                  shouldReduceMotion ||
+                  (step === 1 && !canContinueStep1) ||
+                  (step === 2 && !canContinueStep2) ||
+                  (step === 3 && !canContinueStep3)
+                    ? undefined
+                    : { scale: 0.98 }
+                }
                 onClick={() => {
                   const isStepValid =
                     step === 1
@@ -1150,6 +1311,7 @@ export default function HealthScreeningPage() {
                   }
                   setErrorMessage(null);
                   setStep(step + 1);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 disabled={
                   step === 1
@@ -1160,23 +1322,25 @@ export default function HealthScreeningPage() {
                     ? !canContinueStep3
                     : false
                 }
-                className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-xs transition-all ${
+                className={`min-h-11 w-full sm:w-auto px-7 py-2.5 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-200 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                   (step === 1 && canContinueStep1) ||
                   (step === 2 && canContinueStep2) ||
                   (step === 3 && canContinueStep3)
-                    ? "bg-[#0f2c20] hover:bg-[#1e5c44] text-white cursor-pointer"
-                    : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    ? "bg-gradient-to-r from-[#0f3828] via-[#15603e] to-[#0f766e] hover:brightness-110 text-white shadow-md shadow-emerald-900/20 cursor-pointer"
+                    : "bg-[#e5ece7] text-[#8fa398] cursor-not-allowed"
                 }`}
               >
                 <span>Continue</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              </motion.button>
             ) : (
-              <button
+              <motion.button
                 type="button"
+                whileHover={shouldReduceMotion || isSubmitting ? undefined : { y: -1, scale: 1.01 }}
+                whileTap={shouldReduceMotion || isSubmitting ? undefined : { scale: 0.98 }}
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="px-6 py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-md transition-all cursor-pointer"
+                className="min-h-11 w-full sm:w-auto px-7 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 hover:brightness-110 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-700/25 transition-all cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 {isSubmitting ? (
                   <>
@@ -1200,10 +1364,13 @@ export default function HealthScreeningPage() {
                     <CheckCircle2 className="w-4 h-4 text-emerald-200" />
                   </>
                 )}
-              </button>
+              </motion.button>
             )}
           </div>
-        </div>
+        </HealthSafetyCard>
+
+        {/* SUBTLE ONBOARDING FOOTER */}
+        {!isRetakeMode && <HealthSafetyFooter />}
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import { SimpleFooter } from "@/components/SimpleFooter";
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#faf8f5] text-[#143d2b]">
+    <div className="min-h-screen flex flex-col bg-[#faf8f5] text-[#143d2b] overflow-x-clip">
       {/* 1. NAVBAR */}
       <Navbar />
 

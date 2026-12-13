@@ -7,12 +7,7 @@ import {
   BookOpen, 
   Microscope, 
   ShieldCheck, 
-  Sparkles, 
-  Check, 
-  ArrowDown, 
-  CheckCircle2,
-  Lock,
-  Compass
+  Check
 } from "lucide-react";
 
 export function TrustSection() {
@@ -58,15 +53,15 @@ export function TrustSection() {
   return (
     <section 
       id="trust" 
-      className="py-24 sm:py-32 bg-[#faf8f5] relative overflow-hidden border-t border-[#e2ebe4]"
+      className="scroll-mt-20 py-16 sm:py-24 lg:py-28 bg-[#faf8f5] relative overflow-hidden border-t border-[#e2ebe4]"
     >
       {/* Background Soft Ambient Light */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[min(700px,95vw)] h-[400px] bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 lg:mb-20">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -85,7 +80,7 @@ export function TrustSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-3xl sm:text-4xl lg:text-5xl font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
+            className="text-[clamp(1.75rem,4.5vw,3rem)] font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
           >
             Information You Can Trust.
           </motion.h2>
@@ -105,7 +100,7 @@ export function TrustSection() {
         <div className="max-w-5xl mx-auto">
           
           {/* Top 3 Input Pathways */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 relative z-10">
             {pathways.map((item, idx) => {
               const Icon = item.icon;
               return (
@@ -116,7 +111,7 @@ export function TrustSection() {
                   viewport={{ once: true }}
                   transition={{ duration: 0.5, delay: idx * 0.15 }}
                   whileHover={{ y: -5 }}
-                  className="bg-white rounded-3xl p-6 sm:p-7 border border-[#e2ebe4] hover:border-[#16a34a]/30 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group text-center relative"
+                  className="bg-white rounded-3xl p-5 lg:p-7 border border-[#e2ebe4] hover:border-[#16a34a]/30 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group text-center relative"
                 >
                   <div className="flex flex-col items-center">
                     {/* Top Pathway Badge */}
@@ -130,7 +125,7 @@ export function TrustSection() {
                     </div>
 
                     {/* Title */}
-                    <h3 className="font-heading font-extrabold text-xl text-[#143d2b] mb-2">
+                    <h3 className="font-heading font-extrabold text-lg lg:text-xl text-[#143d2b] mb-2">
                       {item.title}
                     </h3>
 
@@ -192,16 +187,19 @@ export function TrustSection() {
               />
             </svg>
 
+            {/* Mobile Vertical Convergence Connector */}
+            <div className="md:hidden w-[2px] h-7 bg-gradient-to-b from-emerald-300 to-[#16a34a] mb-2 rounded-full" />
+
             {/* Central Convergence Focal Badge */}
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               whileInView={{ scale: 1, opacity: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
-              className="flex items-center gap-2 bg-white px-5 py-2 rounded-full border border-[#d6e3da] shadow-sm z-10"
+              className="inline-flex items-center justify-center gap-2 bg-white px-3.5 sm:px-5 py-2 rounded-full border border-[#d6e3da] shadow-sm z-10 max-w-full text-center"
             >
-              <div className="w-2.5 h-2.5 rounded-full bg-[#16a34a] animate-ping" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#143d2b]">
+              <div className="w-2.5 h-2.5 rounded-full bg-[#16a34a] animate-ping shrink-0" />
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#143d2b]">
                 Subtle Convergence into NaturAide
               </span>
             </motion.div>
@@ -213,7 +211,7 @@ export function TrustSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="bg-[#143d2b] text-white rounded-3xl p-8 sm:p-12 shadow-xl border border-white/10 relative overflow-hidden text-center"
+            className="bg-[#143d2b] text-white rounded-3xl p-6 sm:p-10 lg:p-12 shadow-xl border border-white/10 relative overflow-hidden text-center"
           >
             {/* Subtle botanical glow backdrop */}
             <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -238,12 +236,12 @@ export function TrustSection() {
               </div>
 
               {/* The Mandated Core Statement */}
-              <blockquote className="text-xl sm:text-2xl lg:text-[1.65rem] font-heading font-extrabold text-white leading-snug tracking-tight">
+              <blockquote className="text-[clamp(1.125rem,3vw,1.65rem)] font-heading font-extrabold text-white leading-snug tracking-tight">
                 “Herbal information should be understandable for communities, useful for researchers, and responsibly reviewed for health and safety.”
               </blockquote>
 
               {/* 3 Small Trust Indicators */}
-              <div className="pt-4 border-t border-white/15 flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm font-semibold text-[#d1fae5]">
+              <div className="pt-4 border-t border-white/15 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 sm:gap-8 text-xs sm:text-sm font-semibold text-[#d1fae5]">
                 {standards.map((standard, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <div className="w-5 h-5 rounded-full bg-[#16a34a] text-white flex items-center justify-center shrink-0 shadow-xs">

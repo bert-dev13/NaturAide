@@ -2,11 +2,11 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Sprout, Sparkles } from "lucide-react";
+import { ArrowRight, Sprout } from "lucide-react";
 
 export function FinalCtaSection() {
   return (
-    <section className="py-20 sm:py-28 bg-white relative overflow-hidden">
+    <section className="py-14 sm:py-20 lg:py-24 bg-white relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <motion.div
@@ -14,7 +14,7 @@ export function FinalCtaSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="bg-gradient-to-br from-[#faf8f5] via-[#f5f0ea] to-[#f1f5f2] rounded-3xl p-8 sm:p-14 lg:p-16 border border-[#e2ebe4] text-center max-w-4xl mx-auto shadow-sm relative overflow-hidden"
+          className="bg-gradient-to-br from-[#faf8f5] via-[#f5f0ea] to-[#f1f5f2] rounded-3xl p-6 sm:p-12 lg:p-16 border border-[#e2ebe4] text-center max-w-4xl mx-auto shadow-sm relative overflow-hidden"
         >
           {/* Subtle Background Accent */}
           <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-[#c5d7cb]/20 rounded-full blur-2xl pointer-events-none" />
@@ -27,7 +27,7 @@ export function FinalCtaSection() {
               </span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-extrabold text-[#143d2b] tracking-tight">
+            <h2 className="text-[clamp(1.65rem,4.5vw,3rem)] font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]">
               Explore Herbal Knowledge with Confidence.
             </h2>
 

@@ -9,9 +9,7 @@ import {
   Stethoscope, 
   ArrowRight, 
   HeartHandshake,
-  Sparkles,
-  CheckCircle2,
-  Share2
+  CheckCircle2
 } from "lucide-react";
 
 export function ThreeUsersSection() {
@@ -64,16 +62,16 @@ export function ThreeUsersSection() {
   ];
 
   return (
-    <section id="users" className="py-24 sm:py-32 bg-white relative overflow-hidden">
+    <section id="users" className="scroll-mt-20 py-16 sm:py-24 lg:py-28 bg-white relative overflow-hidden">
       {/* Subtle Botanical Leaf & Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-[#faf8f5] to-transparent pointer-events-none" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(800px,95vw)] h-[400px] bg-gradient-to-b from-[#faf8f5] to-transparent pointer-events-none" />
       <div className="absolute top-20 right-10 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 left-10 w-80 h-80 bg-teal-500/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Heading */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 lg:mb-20">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -92,7 +90,7 @@ export function ThreeUsersSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-3xl sm:text-4xl lg:text-5xl font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
+            className="text-[clamp(1.75rem,4.5vw,3rem)] font-heading font-extrabold text-[#143d2b] tracking-tight leading-[1.15]"
           >
             NaturAide is for Everyone.
           </motion.h2>
@@ -113,7 +111,7 @@ export function ThreeUsersSection() {
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.3 }}
-            className="mt-8 hidden md:inline-flex items-center gap-3 bg-[#faf8f5] px-5 py-2 rounded-full border border-[#e2ebe4] text-xs font-medium text-[#4a5a50]"
+            className="mt-6 sm:mt-8 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 sm:gap-x-3 bg-[#faf8f5] px-3.5 py-2 sm:px-5 rounded-2xl md:rounded-full border border-[#e2ebe4] text-[11px] sm:text-xs font-medium text-[#4a5a50] max-w-full"
           >
             <span className="flex items-center gap-1.5 text-[#143d2b] font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -135,7 +133,7 @@ export function ThreeUsersSection() {
         </div>
 
         {/* 3 Connected Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 relative">
           
           {cards.map((card, idx) => {
             const Icon = card.icon;
@@ -147,7 +145,7 @@ export function ThreeUsersSection() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: idx * 0.15 }}
                 whileHover={{ y: -6 }}
-                className={`bg-[#faf8f5] rounded-3xl border border-[#e2ebe4] p-6 sm:p-7 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group relative overflow-hidden ${card.accentBorder}`}
+                className={`bg-[#faf8f5] rounded-3xl border border-[#e2ebe4] p-5 sm:p-6 lg:p-7 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group relative overflow-hidden ${card.accentBorder} ${idx === 2 ? "md:col-span-2 md:max-w-md md:mx-auto md:w-full lg:col-span-1 lg:max-w-none" : ""}`}
               >
                 {/* Subtle Top Ambient Gradient */}
                 <div className={`absolute top-0 left-0 right-0 h-32 bg-gradient-to-b ${card.accentGlow} pointer-events-none`} />
@@ -160,7 +158,7 @@ export function ThreeUsersSection() {
                       alt={card.audience}
                       fill
                       className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      sizes="(max-width: 768px) 100vw, 380px"
+                      sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#143d2b]/40 via-transparent to-transparent pointer-events-none" />
 
@@ -180,10 +178,10 @@ export function ThreeUsersSection() {
 
                   {/* Icon & Audience Title */}
                   <div className="flex items-center gap-2.5 mb-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-white border border-[#e2ebe4] flex items-center justify-center text-[#143d2b] shadow-2xs group-hover:bg-[#143d2b] group-hover:text-white transition-colors duration-200">
+                    <div className="w-8 h-8 rounded-xl bg-white border border-[#e2ebe4] flex items-center justify-center text-[#143d2b] shadow-2xs group-hover:bg-[#143d2b] group-hover:text-white transition-colors duration-200 shrink-0">
                       <Icon className="w-4 h-4" />
                     </div>
-                    <h3 className="text-lg sm:text-xl font-heading font-extrabold text-[#143d2b]">
+                    <h3 className="text-lg sm:text-xl font-heading font-extrabold text-[#143d2b] leading-snug">
                       {card.audience}
                     </h3>
                   </div>
@@ -194,9 +192,9 @@ export function ThreeUsersSection() {
                   </p>
 
                   {/* Feature Highlight Pill */}
-                  <div className="mb-6 flex items-center gap-2 text-xs text-[#2d4235] bg-white/80 border border-[#e2ebe4] rounded-xl px-3 py-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#16a34a] shrink-0" />
-                    <span className="font-medium truncate">{card.highlight}</span>
+                  <div className="mb-6 flex items-start sm:items-center gap-2 text-xs text-[#2d4235] bg-white/80 border border-[#e2ebe4] rounded-xl px-3 py-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#16a34a] shrink-0 mt-0.5 sm:mt-0" />
+                    <span className="font-medium leading-snug">{card.highlight}</span>
                   </div>
                 </div>
 
