@@ -69,7 +69,12 @@ export async function POST(request: Request) {
       hasOrganFailure,
     } = body;
 
-    if (!ageGroup || !healthConcern) {
+    if (
+      typeof ageGroup !== "string" ||
+      !ageGroup.trim() ||
+      typeof healthConcern !== "string" ||
+      !healthConcern.trim()
+    ) {
       return NextResponse.json(
         { success: false, error: "Please complete all required screening questions." },
         { status: 400 }

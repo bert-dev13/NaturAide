@@ -30,22 +30,37 @@ export async function GET(request: Request) {
     const plantId = searchParams.get("plantId");
     const q = searchParams.get("q")?.trim();
 
+    // Deterministic 1-to-1 latest regulatory record per product (prevents cross-row field mixing
+    // and satisfies MySQL 9.7.4 ONLY_FULL_GROUP_BY without outer GROUP BY).
     let query = `
       SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.productType, hp.productClassification, hp.dosageForm, hp.dosageStrength,
              hp.imageUrl, hp.image_path, hp.image_type, hp.original_image_url, hp.image_source, hp.image_source_url,
              hp.image_verified, hp.image_verified_at,
-             prr.registrationNumber, prr.registrationStatus, prr.regulatoryAgency, prr.verification_status,
+             prr.registrationNumber,
+             prr.registrationStatus,
+             prr.regulatoryAgency,
+             prr.verification_status,
              (SELECT GROUP_CONCAT(pi.ingredientName SEPARATOR ', ') FROM product_ingredients pi WHERE pi.productId = hp.id) as ingredientsList,
              (SELECT GROUP_CONCAT(p.commonName SEPARATOR ', ') FROM product_plants pp2 JOIN plants p ON p.id = pp2.plantId WHERE pp2.productId = hp.id) as linkedPlantsList
       FROM herbal_products hp
-      LEFT JOIN product_regulatory_records prr ON prr.productId = hp.id
+      LEFT JOIN (
+        SELECT prr1.productId, prr1.registrationNumber, prr1.registrationStatus,
+               prr1.regulatoryAgency, prr1.verification_status
+        FROM product_regulatory_records prr1
+        INNER JOIN (
+          SELECT productId, MAX(id) AS latestId
+          FROM product_regulatory_records
+          GROUP BY productId
+        ) latest_prr ON prr1.id = latest_prr.latestId
+      ) prr ON prr.productId = hp.id
     `;
     const params: any[] = [];
     const whereConditions: string[] = ["hp.publicationStatus IN ('VERIFIED', 'PUBLISHED')", "hp.isPublished = 1"];
 
     if (plantId) {
-      query += ` JOIN product_plants pp ON pp.productId = hp.id `;
-      whereConditions.push("pp.plantId = ?");
+      whereConditions.push(
+        "EXISTS (SELECT 1 FROM product_plants pp WHERE pp.productId = hp.id AND pp.plantId = ?)"
+      );
       params.push(plantId);
     }
 
@@ -59,7 +74,7 @@ export async function GET(request: Request) {
       query += ` WHERE ${whereConditions.join(" AND ")} `;
     }
 
-    query += ` GROUP BY hp.id ORDER BY hp.name ASC `;
+    query += ` ORDER BY hp.name ASC `;
 
     const [rows]: any = await pool.query(query, params);
 

@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
       }
     } else if (productParam) {
       const [products]: any = await pool.query(
-        "SELECT id, slug, name, brandName FROM herbal_products WHERE id = ? OR slug = ? LIMIT 1",
+        "SELECT id, slug, name, brandName FROM herbal_products WHERE (id = ? OR slug = ?) AND publicationStatus IN ('VERIFIED', 'PUBLISHED') AND isPublished = 1 LIMIT 1",
         [productParam, productParam]
       );
       if (products.length > 0) {

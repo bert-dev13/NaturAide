@@ -52,20 +52,35 @@ export async function GET() {
       [session.id]
     );
 
-    // Saved herbal products
+    // Saved herbal products: deterministic 1-to-1 latest regulatory record + primary plant subquery
+    // (no outer GROUP BY -> 100% MySQL 9.7.4 ONLY_FULL_GROUP_BY safe and prevents cross-row field mixing)
     const [savedProducts]: any = await pool.query(
       `
       SELECT hp.id, hp.slug, hp.name, hp.brandName, hp.manufacturer, hp.productType, hp.dosageForm,
              hp.imageUrl, hp.image_path, hp.image_type, hp.original_image_url, hp.image_source, hp.image_source_url,
              hp.image_verified, hp.image_verified_at,
-             prr.registrationNumber, p.commonName as plantName, sp.createdAt as savedAt
+             prr.registrationNumber,
+             (
+               SELECT p.commonName
+               FROM product_plants pp
+               JOIN plants p ON pp.plantId = p.id
+               WHERE pp.productId = hp.id
+               ORDER BY pp.isPrimary DESC, pp.id ASC
+               LIMIT 1
+             ) as plantName,
+             sp.createdAt as savedAt
       FROM saved_products sp
       JOIN herbal_products hp ON sp.productId = hp.id
-      LEFT JOIN product_plants pp ON hp.id = pp.productId
-      LEFT JOIN plants p ON pp.plantId = p.id
-      LEFT JOIN product_regulatory_records prr ON hp.id = prr.productId
-      WHERE sp.userId = ?
-      GROUP BY sp.id
+      LEFT JOIN (
+        SELECT prr1.productId, prr1.registrationNumber
+        FROM product_regulatory_records prr1
+        INNER JOIN (
+          SELECT productId, MAX(id) AS latestId
+          FROM product_regulatory_records
+          GROUP BY productId
+        ) latest_prr ON prr1.id = latest_prr.latestId
+      ) prr ON hp.id = prr.productId
+      WHERE sp.userId = ? AND hp.publicationStatus IN ('VERIFIED', 'PUBLISHED') AND hp.isPublished = 1
       ORDER BY sp.createdAt DESC
       `,
       [session.id]

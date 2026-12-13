@@ -34,7 +34,7 @@ export async function GET(request: Request) {
              EXISTS(SELECT 1 FROM saved_preparation_guides spg WHERE spg.userId = ? AND spg.guideId = pg.id) as isSaved
       FROM preparation_guides pg
       LEFT JOIN plants p ON pg.plantId = p.id
-      WHERE pg.status = 'APPROVED'
+      WHERE pg.status = 'APPROVED' AND (p.id IS NULL OR p.is_pitahc = 1)
     `;
     const params: any[] = [session.id];
 

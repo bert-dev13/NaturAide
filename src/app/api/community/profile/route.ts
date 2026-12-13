@@ -44,7 +44,12 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const { firstName, lastName, phone, preferredLanguage, healthInterests } = body;
 
-    if (!firstName || !lastName) {
+    if (
+      typeof firstName !== "string" ||
+      !firstName.trim() ||
+      typeof lastName !== "string" ||
+      !lastName.trim()
+    ) {
       return NextResponse.json({ error: "First and last name are required" }, { status: 400 });
     }
 
