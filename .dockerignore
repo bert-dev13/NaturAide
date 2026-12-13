@@ -27,3 +27,7 @@ tools/
 scratch
 tmp-test-manuscript.pdf
 setup.bat
+
+# Uploaded research manuscripts (stored on Railway persistent volume /data/uploads)
+storage/manuscripts/
+storage/uploads/
